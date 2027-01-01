@@ -2,7 +2,7 @@
 
 Project: [`whole-risk/`](../../whole-risk/)
 
-Status: version 1 implementation. This document describes version 1 in detail and later versions at a high level.
+Historical version 1 specification. See the [version 2 PRD and current roadmap](whole-risk-v2-prd.md) for subsequent work.
 
 ## 1. Purpose
 
@@ -139,57 +139,7 @@ A returning user in version 1 can reopen the latest report and dashboard. Editin
 
 ## 5. Later versions
 
-All later versions remain financial-risk products. The difference is depth and breadth of assessment and recommendation. Recommendations stay educational unless a later decision changes the advice posture. Tailoring increases as the fact base gets richer.
-
-Later versions should let a user connect accounts, or an aggregator such as Monarch Money via MCP, so Whole Risk can see holdings, balances, and related facts without asking the user to retype them. Chat remains available, and will still probably be necessary, for accounts and policies the user cannot connect online.
-
-### 5.1 Version 2: deeper on the three pillars
-
-Stay with insurance, employment, and investments, and get more careful.
-
-- Insurance: coverage amounts, deductibles, waiting periods, own-occupation versus any-occupation disability, employer versus individual policies, and obvious exclusions.
-- Employment: compensation mix, bonus and equity vesting, contractor income volatility, benefits that disappear if the job ends, and industry cyclicality.
-- Investments: named holdings or funds, rough weights, employer-stock concentration, single-stock risk, and liquidity of RSUs or private shares.
-
-The report can say not only that a gap exists, but how large and how it interacts with the job.
-
-### 5.2 Version 3: the rest of the near-term balance sheet
-
-Add the financial facts that decide whether a shock is survivable:
-
-- Cash and emergency reserves
-- Debt, including rate, payment, and collateral
-- Housing costs and home equity
-- Taxes that change take-home pay or the cost of selling a concentrated position
-- Near-term obligations that insurance and investments do not cover
-
-The assessment starts to connect coverage, income, and liquidity. A missing disability policy matters more when reserves are thin and fixed costs are high.
-
-### 5.3 Version 4: full personal-finance risk picture
-
-Broaden to the long-horizon financial risks the user asked to include:
-
-- Retirement income and withdrawal risk
-- Estate and beneficiary alignment
-- Longevity
-- Inflation
-- Liability beyond the umbrella question
-- Crypto and other high-volatility or custody-sensitive assets
-- Prediction markets and similar speculative exposures
-- Location: state insurance markets, tax residency, disaster and climate-related property risk, and other place-based financial exposures
-- Other material financial exposures the user's facts surface
-
-Version 4 should feel tailored: the same category can produce different findings for two people with different balance sheets, careers, and places. The product still explains risk and suggests categories of action. It does not become a professional planning engagement.
-
-### 5.4 What later versions keep
-
-- Chat as a way to gather and clarify facts, especially for accounts the user cannot connect online, with structured review of what the system believes
-- Connected accounts, or an aggregator such as Monarch Money via MCP, as a later way to see risk from live financial data
-- Report first, dashboard as summary
-- Sign in with ChatGPT and optional plan usage, if partner access allows
-- US individual as the core unit, with household support as an explicit later expansion if the product needs it
-- A visible line between assessed facts, inferred findings, and open questions
-- The same required design system: [design-system-1](https://github.com/calebtuttle/design-system-1)
+The [version 2 PRD](whole-risk-v2-prd.md) supersedes the original roadmap. The next release expands the breadth of the review and includes family wellbeing. Personalized measurement follows in version 3.
 
 ## 6. Experience notes
 

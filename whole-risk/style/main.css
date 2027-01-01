@@ -1,112 +1,91 @@
-.wr-app {
-  min-height: 100vh;
+.wr-app { min-height: 100vh; }
+.wr-narrow, .wr-chat { max-width: 700px; padding-top: clamp(28px, 7vw, 90px); }
+.wr-stack { display: flex; flex-direction: column; gap: var(--ds-gap); }
+.wr-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.wr-disclaimer { margin: 0; color: var(--ds-fg-muted); font-size: var(--ds-text-sm); }
+.wr-kicker {
+  margin: 0 0 16px;
+  font: 500 var(--ds-text-mono)/1.5 var(--ds-font-mono);
+  letter-spacing: .09em;
+  text-transform: uppercase;
+  color: var(--ds-teal);
 }
-
-.ds-topbar .ds-tag {
-  white-space: normal;
-  max-width: 100%;
-}
-
-.wr-proto {
-  max-width: 320px;
-  text-align: right;
-}
-
-.wr-narrow {
-  max-width: 640px;
-}
-
-.wr-stack {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-gap);
-}
-
-.wr-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.wr-chat {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ds-gap-sm);
-  min-height: 62vh;
-}
-
-.wr-thread {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-
-.wr-bubble {
-  max-width: 68ch;
-  padding: 10px 12px;
-  border: 1px solid var(--ds-border);
-  border-radius: var(--ds-radius);
-  background: var(--ds-surface-subtle);
-}
-
-.wr-bubble.user {
-  align-self: flex-end;
-  background: var(--ds-muted);
-}
-
-.wr-bubble p {
-  margin: 4px 0 0;
-}
-
-.wr-role {
-  margin: 0;
-  font-family: var(--ds-font-mono);
-  font-size: var(--ds-text-mono);
-  color: var(--ds-fg-muted);
-}
-
-.wr-composer {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  padding-top: 12px;
-  border-top: 1px solid var(--ds-border);
-}
-
-.wr-draft {
+.wr-landing, .wr-report { max-width: 1090px; }
+.wr-hero {
   display: grid;
-  grid-template-columns: 1fr max-content;
-  gap: 8px;
+  grid-template-columns: 1.12fr 1fr;
+  gap: 4%;
+  align-items: center;
+  padding: clamp(28px, 7vw, 96px) 0;
 }
-
-.wr-finding + .wr-finding {
-  margin-top: 12px;
-}
-
-.wr-disclaimer {
+.wr-hero img { display: block; width: 100%; height: auto; }
+.wr-hero h1, .wr-review-head h1 {
+  font: 500 clamp(40px, 5vw, 62px)/1.04 var(--ds-font-display);
+  letter-spacing: -.025em;
   margin: 0;
-  color: var(--ds-fg-muted);
-  font-size: var(--ds-text-sm);
 }
-
-.ds-kpi,
-.ds-kpi-top,
-.ds-delta {
-  min-width: 0;
+.wr-lede { max-width: 66ch; font-size: 17px; line-height: 1.65; color: var(--ds-slate); }
+.wr-hero .wr-actions { margin-top: 28px; }
+.wr-hero .ds-btn, .wr-choices .ds-btn { min-height: 42px; padding-inline: 18px; }
+.wr-intro { border-top: 1px solid var(--ds-border-strong); padding: 32px 0; gap: 44px; }
+.wr-intro h2, .wr-report h2 { font: 500 26px/1.18 var(--ds-font-display); margin: 0 0 12px; }
+.wr-intro p { color: var(--ds-fg-muted); line-height: 1.65; margin: 0; }
+.wr-chat .ds-card:first-child { padding: clamp(18px, 4vw, 38px); }
+.wr-chat .ds-page-title { font-size: clamp(26px, 3.5vw, 32px); line-height: 1.22; }
+.wr-previous { color: var(--ds-fg-muted); border-left: 2px solid var(--ds-border-strong); padding-left: 12px; margin-bottom: 24px; }
+.wr-choices { margin: 24px 0; }
+.wr-choices .ds-btn { white-space: normal; height: auto; }
+.wr-draft { display: grid; grid-template-columns: minmax(0,1fr) max-content; gap: 8px; }
+.wr-draft input { min-width: 0; }
+.wr-chat summary { cursor: pointer; color: var(--ds-primary); font-weight: 500; }
+.wr-chat .ds-list-row { gap: 16px; }
+.wr-report { padding-top: 48px; max-width: 980px; gap: 32px; }
+.wr-review-head { display: flex; justify-content: space-between; align-items: end; gap: 20px; flex-wrap: wrap; border-bottom: 1px solid var(--ds-primary); padding-bottom: 22px; }
+.wr-review-head h1 { font-size: clamp(36px, 5vw, 48px); }
+.wr-report p { margin: 0 0 10px; }
+.wr-report p:last-child { margin: 0; }
+.wr-report .wr-lede { margin: 0; }
+.wr-connections { border-left: 3px solid var(--ds-teal); padding: 4px 0 4px 20px; }
+.wr-report li + li { margin-top: 8px; }
+.wr-report ol, .wr-report ul { margin: 0; padding-left: 21px; }
+.wr-report strong { font-weight: 500; }
+.wr-report h3 { display: flex; align-items: baseline; gap: 10px; font: 600 15px/1.5 var(--ds-font-sans); margin: 0 0 8px; }
+.wr-report h3 span { color: var(--ds-teal); font-size: 12px; }
+.wr-area { display: grid; grid-template-columns: 33% 1fr; border-top: 1px solid var(--ds-border); padding: 16px 0; gap: 12px; }
+.wr-area p { color: var(--ds-fg-muted); margin: 5px 0 0; }
+.wr-inventory { align-items: start; margin-top: 18px; }
+.wr-inventory .ds-status { flex-shrink: 0; }
+.wr-inventory .ds-card-title { font-size: 22px; margin: 0; }
+.wr-limits { padding-top: 22px; border-top: 1px solid var(--ds-border-strong); }
+@media (max-width: 760px) {
+  .wr-hero, .wr-intro, .wr-area, .wr-report .ds-grid { grid-template-columns: 1fr; gap: 20px; }
+  .wr-hero img { max-width: 340px; margin: auto; }
+  .wr-area { gap: 0; }
+  .ds-topbar-inner { padding-block: 10px; gap: 8px; }
+  .wr-chat .ds-list-row { flex-wrap: wrap; }
+  .wr-inventory .ds-list-row { flex-wrap: wrap; }
 }
-
-.ds-delta {
-  white-space: normal;
-  text-align: right;
-}
-
-@media (max-width: 720px) {
-  .wr-proto {
-    max-width: none;
-    text-align: left;
-  }
-
-  .wr-draft {
-    grid-template-columns: 1fr;
-  }
+@media print {
+  .ds-topbar, .wr-actions, .wr-report nav { display: none; }
+  body { background: white; font-size: 10pt; }
+  .wr-report, .wr-stack { display: block; padding: 0; }
+  .wr-report > * { margin-bottom: 16pt; }
+  .wr-report h2 { break-after: avoid; }
+  .wr-report .ds-grid { display: block; }
+  .wr-report .ds-card { box-shadow: none; margin-bottom: 12pt; }
+  .wr-area, .ds-list-row, li, .wr-limits, .wr-connections { break-inside: avoid; }
+  .wr-report .wr-lede { margin-bottom: 16pt; }
+  .wr-review-head::before { content: "Whole Risk"; display: block; width: 100%; font: 600 14pt var(--ds-font-display); color: var(--ds-primary); }
+  .wr-checks + .wr-findings, .wr-policies { break-before: page; }
+  .wr-report .wr-policies, .wr-report .wr-inventory .ds-card { margin-bottom: 0; }
+  .wr-report .wr-policies, .wr-limits, .wr-report ul { font-size: 9pt; }
+  .wr-report .wr-policies h2, .wr-limits h2, .wr-policies + section h2 { font-size: 15pt; margin: 8pt 0; }
+  .wr-report .wr-limits { padding-top: 0; }
+  .wr-report .wr-disclaimer { font-size: 9pt; }
+  .wr-report ul li + li { margin-top: 3pt; }
+  .wr-report .wr-inventory { display: grid; grid-template-columns: 1fr 1fr; gap: 12pt; }
+  .wr-inventory .ds-card { padding: 8pt; }
+  .wr-inventory .ds-list-row { padding: 3pt 0; flex-wrap: nowrap; }
+  .wr-inventory .ds-list-title, .wr-inventory .ds-list-meta, .wr-inventory .ds-status { font-size: 8.5pt; }
+  .wr-area { grid-template-columns: 34% 1fr; gap: 10pt; padding: 10pt 0; }
 }

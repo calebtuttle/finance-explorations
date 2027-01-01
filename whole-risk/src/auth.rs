@@ -17,7 +17,8 @@ const ISSUER: &str = "https://auth.openai.com";
 const AUTHORIZATION_ENDPOINT: &str = "https://auth.openai.com/api/accounts/authorize";
 const TOKEN_ENDPOINT: &str = "https://auth.openai.com/api/accounts/oauth/token";
 const IDENTITY_SCOPES: &str = "openid profile email";
-const PLAN_SCOPES: &str = "openid profile email chatgpt.tokens.use.direct offline_access resource.invoke";
+const PLAN_SCOPES: &str =
+    "openid profile email chatgpt.tokens.use.direct offline_access resource.invoke";
 
 #[derive(Clone)]
 pub struct AppState {
@@ -93,6 +94,9 @@ pub async fn start_sign_in(headers: HeaderMap, Form(form): Form<ConsentForm>) ->
     let plan_usage = form.plan_usage == "true";
     if !oauth_configured() {
         let mut session = session_from_headers(&headers);
+        if !session.mocked_auth {
+            session = SessionData::default();
+        }
         session.signed_in = true;
         session.mocked_auth = true;
         session.plan_usage = Some(plan_usage);
@@ -101,7 +105,7 @@ pub async fn start_sign_in(headers: HeaderMap, Form(form): Form<ConsentForm>) ->
         session.subject = Some("mock-user".into());
         return (
             [(header::SET_COOKIE, session_cookie_header(&session))],
-            Redirect::to("/consent-complete"),
+            Redirect::to("/chat"),
         )
             .into_response();
     }
@@ -114,7 +118,11 @@ pub async fn start_sign_in(headers: HeaderMap, Form(form): Form<ConsentForm>) ->
     };
     let client_id = env_nonempty("OPENAI_CLIENT_ID").unwrap();
     let redirect_uri = env_nonempty("OPENAI_REDIRECT_URI").unwrap();
-    let scopes = if plan_usage { PLAN_SCOPES } else { IDENTITY_SCOPES };
+    let scopes = if plan_usage {
+        PLAN_SCOPES
+    } else {
+        IDENTITY_SCOPES
+    };
     let url = format!(
         "{AUTHORIZATION_ENDPOINT}?response_type=code&client_id={}&redirect_uri={}&scope={}&state={}&nonce={}&code_challenge={}&code_challenge_method=S256",
         urlencoding::encode(&client_id),
@@ -145,7 +153,8 @@ pub async fn callback(headers: HeaderMap, Query(query): Query<CallbackQuery>) ->
     let Some(returned_state) = query.state else {
         return Redirect::to("/signin?error=oauth").into_response();
     };
-    let Some(tx) = read_cookie(&headers, OAUTH_COOKIE).and_then(|value| decode_oauth(&value)) else {
+    let Some(tx) = read_cookie(&headers, OAUTH_COOKIE).and_then(|value| decode_oauth(&value))
+    else {
         return Redirect::to("/signin?error=oauth").into_response();
     };
     if tx.state != returned_state {
@@ -155,13 +164,19 @@ pub async fn callback(headers: HeaderMap, Query(query): Query<CallbackQuery>) ->
     match exchange_code(&code, &tx).await {
         Ok(identity) => {
             let mut session = session_from_headers(&headers);
+            if session.mocked_auth
+                || identity.subject.is_none()
+                || session.subject != identity.subject
+            {
+                session = SessionData::default();
+            }
             session.signed_in = true;
             session.mocked_auth = false;
             session.plan_usage = Some(tx.plan_usage);
             session.display_name = identity.name;
             session.email = identity.email;
             session.subject = identity.subject;
-            let mut response = Redirect::to("/consent-complete").into_response();
+            let mut response = Redirect::to("/chat").into_response();
             response
                 .headers_mut()
                 .append(header::SET_COOKIE, session_cookie_header(&session));
@@ -218,13 +233,16 @@ fn parse_id_token(id_token: &str, client_id: &str, nonce: &str) -> Result<Identi
         .decode(payload)
         .or_else(|_| base64::engine::general_purpose::URL_SAFE.decode(payload))
         .map_err(|err| err.to_string())?;
-    let claims: serde_json::Value = serde_json::from_slice(&bytes).map_err(|err| err.to_string())?;
+    let claims: serde_json::Value =
+        serde_json::from_slice(&bytes).map_err(|err| err.to_string())?;
     if claims.get("iss").and_then(|value| value.as_str()) != Some(ISSUER) {
         return Err("issuer mismatch".into());
     }
     let audience_ok = match claims.get("aud") {
         Some(serde_json::Value::String(aud)) => aud == client_id,
-        Some(serde_json::Value::Array(values)) => values.iter().any(|value| value.as_str() == Some(client_id)),
+        Some(serde_json::Value::Array(values)) => {
+            values.iter().any(|value| value.as_str() == Some(client_id))
+        }
         _ => false,
     };
     if !audience_ok {
@@ -251,16 +269,25 @@ fn parse_id_token(id_token: &str, client_id: &str, nonce: &str) -> Result<Identi
 
 pub async fn logout() -> Response {
     (
-        [(header::SET_COOKIE, clear_cookie_header(crate::session::SESSION_COOKIE))],
+        [(
+            header::SET_COOKIE,
+            clear_cookie_header(crate::session::SESSION_COOKIE),
+        )],
         Redirect::to("/"),
     )
         .into_response()
 }
 
-pub async fn save_session(headers: HeaderMap, axum::Json(data): axum::Json<SessionData>) -> Response {
+pub async fn save_session(
+    headers: HeaderMap,
+    axum::Json(data): axum::Json<SessionData>,
+) -> Response {
     let current = session_from_headers(&headers);
     if !current.signed_in {
         return StatusCode::UNAUTHORIZED.into_response();
+    }
+    if !data.profile.valid() {
+        return StatusCode::BAD_REQUEST.into_response();
     }
     let mut next = data;
     next.signed_in = true;

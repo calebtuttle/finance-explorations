@@ -1,13 +1,7 @@
 use crate::assess::assess;
 use crate::ds::{Card, KpiCard, PageHead, Status, Tag, Topbar};
-use crate::onboarding::{
-    apply_choice, match_free_text, start_chat_messages, step_prompt, steps_for, DONE_PROMPT,
-};
-use crate::profile::empty_profile;
-use crate::types::{
-    ChatChoice, ChatMessage, ConcentrationLevel, CoverageItem, CoverageStatus, FindingTone,
-    MessageRole, Profile, Screen, SessionData,
-};
+use crate::onboarding::{example, steps_for};
+use crate::types::{Assessment, CoverageItem, CoverageStatus, SessionData, StepId, Tier};
 use leptos::prelude::*;
 use leptos_meta::{provide_meta_context, MetaTags, Stylesheet, Title};
 use leptos_router::components::{Route, Router, Routes};
@@ -42,11 +36,6 @@ pub fn shell(options: LeptosOptions) -> impl IntoView {
     }
 }
 
-#[server(LoadSession, "/api")]
-pub async fn load_session() -> Result<SessionData, ServerFnError> {
-    session_from_request().await
-}
-
 async fn save_session(data: SessionData) -> Result<(), String> {
     #[cfg(feature = "hydrate")]
     {
@@ -69,149 +58,141 @@ async fn save_session(data: SessionData) -> Result<(), String> {
     }
 }
 
-#[server(AuthMode, "/api")]
-pub async fn auth_mode() -> Result<bool, ServerFnError> {
-    #[cfg(feature = "ssr")]
-    {
-        Ok(crate::auth::oauth_configured())
-    }
-    #[cfg(not(feature = "ssr"))]
-    {
-        Ok(false)
-    }
+#[derive(Clone, Copy)]
+struct AppState {
+    data: RwSignal<SessionData>,
+    loaded: RwSignal<bool>,
+    failed: RwSignal<bool>,
+    mocked: RwSignal<Option<bool>>,
 }
 
-#[cfg(feature = "ssr")]
-async fn session_from_request() -> Result<SessionData, ServerFnError> {
-    let headers: axum::http::HeaderMap = leptos_axum::extract().await?;
-    Ok(crate::session::session_from_headers(&headers))
-}
-
-#[cfg(not(feature = "ssr"))]
-#[allow(dead_code)]
-async fn session_from_request() -> Result<SessionData, ServerFnError> {
-    Ok(SessionData::default())
+fn state() -> AppState {
+    expect_context()
 }
 
 #[component]
 pub fn App() -> impl IntoView {
     provide_meta_context();
-    let session = RwSignal::new(SessionData::default());
-    let loaded = RwSignal::new(false);
-
+    let app = AppState {
+        data: RwSignal::new(SessionData::default()),
+        loaded: RwSignal::new(false),
+        failed: RwSignal::new(false),
+        mocked: RwSignal::new(None),
+    };
+    provide_context(app);
+    #[cfg(feature = "hydrate")]
     Effect::new(move |_| {
+        use gloo_net::http::Request;
         leptos::task::spawn_local(async move {
-            if let Ok(data) = load_session().await {
-                session.set(data);
+            let result = async {
+                Request::get("/api/session")
+                    .send()
+                    .await?
+                    .json::<SessionData>()
+                    .await
             }
-            loaded.set(true);
+            .await;
+            match result {
+                Ok(data) => {
+                    app.data.set(data);
+                    app.loaded.set(true);
+                }
+                Err(_) => app.failed.set(true),
+            }
+        });
+        leptos::task::spawn_local(async move {
+            if let Ok(response) = Request::get("/api/auth-config").send().await {
+                if let Ok(config) = response.json::<serde_json::Value>().await {
+                    app.mocked
+                        .set(config["oauth_configured"].as_bool().map(|v| !v));
+                }
+            }
         });
     });
-
-    provide_context(session);
-    provide_context(loaded);
-
     view! {
         <Stylesheet id="leptos" href="/pkg/whole-risk.css"/>
         <Title text="Whole Risk"/>
         <Router>
             <div class="wr-app">
                 <Topbar actions=view! {
-                    <Tag>"Mocked sign-in"</Tag>
+                    {move || (app.mocked.get()==Some(true) || app.data.get().mocked_auth).then(|| view!{<Tag>"Mocked sign-in"</Tag>})}
+                    {move || app.data.get().signed_in.then(|| view!{
+                        <form method="post" action="/auth/logout">
+                            <button class="ds-btn ds-btn-ghost ds-btn-sm">"Sign out and clear"</button>
+                        </form>
+                    })}
                 }.into_any()/>
+                {move || app.failed.get().then(|| view!{<p class="ds-container" role="alert">"Could not load this session. Reload the page to try again."</p>})}
                 <Routes fallback=|| view! { <p>"Page not found."</p> }.into_view()>
                     <Route path=path!("/") view=LandingPage/>
                     <Route path=path!("/signin") view=SigninPage/>
                     <Route path=path!("/consent") view=ConsentPage/>
-                    <Route path=path!("/consent-complete") view=ConsentCompletePage/>
                     <Route path=path!("/chat") view=ChatPage/>
-                    <Route path=path!("/report") view=ReportPage/>
-                    <Route path=path!("/dashboard") view=DashboardPage/>
+                    <Route path=path!("/report") view=|| view!{<Review sample=false dashboard=false/>}/>
+                    <Route path=path!("/dashboard") view=|| view!{<Review sample=false dashboard=true/>}/>
+                    <Route path=path!("/example") view=|| view!{<Review sample=true dashboard=false/>}/>
+                    <Route path=path!("/example/dashboard") view=|| view!{<Review sample=true dashboard=true/>}/>
                 </Routes>
             </div>
         </Router>
     }
 }
 
-fn session() -> RwSignal<SessionData> {
-    expect_context::<RwSignal<SessionData>>()
-}
-
-fn loaded() -> RwSignal<bool> {
-    expect_context::<RwSignal<bool>>()
-}
-
-fn persist(data: SessionData) {
-    session().set(data.clone());
-    leptos::task::spawn_local(async move {
-        let _ = save_session(data).await;
-    });
-}
-
-fn redirect_if_signed_out() {
-    let navigate = use_navigate();
-    Effect::new(move |_| {
-        if loaded().get() && !session().get().signed_in {
-            navigate("/signin", Default::default());
-        }
-    });
+#[component]
+fn StartLink() -> impl IntoView {
+    let data = state().data;
+    view! {
+        {move || {
+            let session = data.get();
+            let (path,label) = if !session.signed_in { ("/signin","Start a review") }
+                else if session.profile.complete() {("/report","Open your report")}
+                else {("/chat","Continue your review")};
+            view!{ <a class="ds-btn ds-btn-primary" href=path>{label}</a> }
+        }}
+    }
 }
 
 #[component]
 fn LandingPage() -> impl IntoView {
     view! {
-        <main class="ds-container wr-stack">
-            <PageHead
-                title="See the financial risks that sit next to your career.".to_string()
-                subtitle="Version 1 asks a short set of questions about insurance, work, and investments. You get a written report first, then a dashboard of the same findings."
-                meta=view! { <span class="ds-head-meta">"US individual"</span> }.into_any()
-            />
-            <Card
-                title="What this first version does".to_string()
-                description="High-level categories, not a planning engagement.".to_string()
-            >
-                <ul>
-                    <li>"For one person in the United States"</li>
-                    <li>"Chat onboarding, then a report-first assessment"</li>
-                    <li>"Educational findings, with a clear not-advice line"</li>
-                </ul>
-                <div class="wr-actions">
-                    <a class="ds-btn ds-btn-primary" href="/signin">"Continue"</a>
+        <main class="ds-container wr-landing">
+            <section class="wr-hero">
+                <div>
+                    <p class="wr-kicker">"Personal finance  /  Risk review"</p>
+                    <h1>"Where are your finances most exposed?"</h1>
+                    <p class="wr-lede">"See how a change in income, an illness or a market downturn could affect you and the people who rely on you."</p>
+                    <div class="wr-actions">
+                        <StartLink/>
+                        <a class="ds-btn ds-btn-outline" href="/example">"Read a sample report"</a>
+                    </div>
                 </div>
-            </Card>
+                <img src="/harbor.svg" alt="" width="480" height="330"/>
+            </section>
+            <section class="wr-intro ds-grid ds-grid-3">
+                <div><h2>"One conversation"</h2><p>"Answer short questions about your finances in the US. Estimates are welcome. No account links or documents needed."</p></div>
+                <div><h2>"Eight areas of risk"</h2><p>"Review insurance, work, investments, cash, debt, housing, retirement and your family’s financial arrangements together."</p></div>
+                <div><h2>"A report to keep"</h2><p>"Read the findings, check what’s uncertain and print a copy to discuss with your family or advisor."</p></div>
+            </section>
+            <p class="wr-disclaimer">{DISCLAIMER}</p>
         </main>
     }
 }
 
 #[component]
 fn SigninPage() -> impl IntoView {
-    let oauth = RwSignal::new(false);
-    Effect::new(move |_| {
-        leptos::task::spawn_local(async move {
-            if let Ok(configured) = auth_mode().await {
-                oauth.set(configured);
-            }
-        });
-    });
-
+    let mocked = state().mocked;
     view! {
         <main class="ds-container wr-narrow wr-stack">
-            <PageHead
-                title="Sign in with ChatGPT".to_string()
-                subtitle=Signal::derive(move || {
-                    if oauth.get() {
-                        "Whole Risk uses the ChatGPT account you already have.".to_string()
-                    } else {
-                        "Whole Risk uses the ChatGPT account you already have. Sign-in is mocked until OpenAI client credentials are configured.".to_string()
-                    }
-                })
-            />
+            <PageHead title="Start your review".to_string() subtitle="One person answers, with the option to include family wellbeing."/>
             <Card>
-                <p>
-                    "A real integration shares your name, email, and profile picture. It does not share ChatGPT conversations or an API key."
-                </p>
+                <p>{move || match mocked.get() {
+                    Some(true)=>"This prototype simulates sign-in. No ChatGPT account is required. Use fictional information to try the review.",
+                    Some(false)=>"Sign in with ChatGPT to identify yourself. Your ChatGPT conversations stay private.",
+                    None=>"Checking sign-in availability…",
+                }}</p>
+                <p>"This prototype stores answers in a signed, unencrypted browser cookie for up to 14 days after your last update. Sign out to clear them from this browser."</p>
                 <div class="wr-actions">
-                    <a class="ds-btn ds-btn-primary" href="/consent">"Sign in with ChatGPT"</a>
+                    <a class="ds-btn ds-btn-primary" href="/consent">"Continue to sign-in"</a>
                     <a class="ds-btn ds-btn-ghost" href="/">"Back"</a>
                 </div>
             </Card>
@@ -223,450 +204,290 @@ fn SigninPage() -> impl IntoView {
 fn ConsentPage() -> impl IntoView {
     view! {
         <main class="ds-container wr-narrow wr-stack">
-            <PageHead
-                title="Use your ChatGPT plan?".to_string()
-                subtitle="Sign-in and plan usage are separate permissions."
-            />
+            <PageHead title="Sign in with ChatGPT".to_string() subtitle="Using your ChatGPT plan is optional."/>
             <Card>
-                <p>
-                    "If you allow plan usage, eligible chat turns in Whole Risk can count against your ChatGPT allowance. You can manage app limits in ChatGPT settings."
-                </p>
-                <div class="wr-stack">
+                <p>"This review uses fixed rules. Both options give you the full report, and this version makes no model calls."</p>
+                <p>"If you allow plan usage, eligible future requests could count toward your ChatGPT allowance."</p>
+                <div class="wr-actions">
                     <form method="post" action="/auth/start">
-                        <input type="hidden" name="plan_usage" value="true"/>
-                        <button class="ds-btn ds-btn-primary" type="submit">
-                            "Sign in and allow plan usage"
-                        </button>
+                        <button class="ds-btn ds-btn-outline" name="plan_usage" value="false" type="submit">"Sign in without plan usage"</button>
                     </form>
                     <form method="post" action="/auth/start">
-                        <input type="hidden" name="plan_usage" value="false"/>
-                        <button class="ds-btn ds-btn-outline" type="submit">
-                            "Sign in without plan usage"
-                        </button>
+                        <button class="ds-btn ds-btn-outline" name="plan_usage" value="true" type="submit">"Sign in and allow plan usage"</button>
                     </form>
                 </div>
-                <p class="ds-helper">
-                    "If plan usage is declined, version 1 still continues so the report flow can be reviewed. A later version will need a real fallback."
-                </p>
             </Card>
         </main>
     }
 }
 
-#[component]
-fn ConsentCompletePage() -> impl IntoView {
+fn require_session(complete: bool) {
+    let app = state();
     let navigate = use_navigate();
     Effect::new(move |_| {
-        leptos::task::spawn_local({
-            let navigate = navigate.clone();
-            async move {
-                if let Ok(mut data) = load_session().await {
-                    data.profile = empty_profile();
-                    data.messages = start_chat_messages();
-                    data.step_index = 0;
-                    data.chat_started = true;
-                    let _ = save_session(data.clone()).await;
-                    session().set(data);
-                    navigate("/chat", Default::default());
-                }
+        if app.loaded.get() {
+            let data = app.data.get();
+            if !data.signed_in {
+                navigate("/signin", Default::default());
+            } else if complete && !data.profile.complete() {
+                navigate("/chat", Default::default());
             }
-        });
+        }
     });
-    view! {
-        <main class="ds-container wr-stack">
-            <p>"Starting onboarding…"</p>
-        </main>
-    }
 }
 
 #[component]
 fn ChatPage() -> impl IntoView {
+    require_session(false);
+    let data = state().data;
     let draft = RwSignal::new(String::new());
-    let chat_error = RwSignal::new(String::new());
-
-    redirect_if_signed_out();
-
-    let answer = move |choice: ChatChoice| {
-        let mut data = session().get();
-        let steps = steps_for(&data.profile);
-        let Some(current) = steps.get(data.step_index).cloned() else {
-            return;
-        };
-        data.profile = apply_choice(&data.profile, current.id, choice.id);
-        let next_steps = steps_for(&data.profile);
-        let next_index = data.step_index + 1;
-        data.messages.push(ChatMessage {
-            id: format!("a-{}", data.step_index),
-            role: MessageRole::User,
-            text: choice.label.to_string(),
-        });
-        if next_index < next_steps.len() {
-            data.messages.push(ChatMessage {
-                id: format!("q-{next_index}"),
-                role: MessageRole::Assistant,
-                text: step_prompt(&next_steps[next_index]),
-            });
-        } else {
-            data.messages.push(ChatMessage {
-                id: "done".into(),
-                role: MessageRole::Assistant,
-                text: DONE_PROMPT.into(),
-            });
-        }
-        data.step_index = next_index;
-        persist(data);
+    let error = RwSignal::new("");
+    let saving = RwSignal::new(false);
+    let editing = RwSignal::new(None::<StepId>);
+    let edit = move |step| {
         draft.set(String::new());
-        chat_error.set(String::new());
+        error.set("");
+        editing.set(step);
     };
-
-    let submit_draft = move || {
-        let data = session().get();
-        let steps = steps_for(&data.profile);
-        let Some(current) = steps.get(data.step_index) else {
+    let update = move |id, answer| {
+        if saving.get_untracked() {
             return;
-        };
-        match match_free_text(current, &draft.get()) {
-            Some(choice) => answer(choice.clone()),
-            None => chat_error.set("Choose one of the suggested replies, or type a close match.".into()),
         }
+        let mut next = data.get_untracked();
+        next.profile.respond(id, answer);
+        saving.set(true);
+        error.set("");
+        leptos::task::spawn_local(async move {
+            if save_session(next.clone()).await.is_ok() {
+                data.set(next);
+                edit(None);
+            } else {
+                error.set("Could not save this change. Try again or reload to check your session.");
+            }
+            saving.set(false);
+        });
     };
-
     view! {
-        <main class="ds-container">
-            <PageHead
-                title="Onboarding".to_string()
-                subtitle=Signal::derive(move || {
-                    if session().get().plan_usage == Some(true) {
-                        "ChatGPT plan usage allowed for this session.".to_string()
-                    } else {
-                        "Signed in without ChatGPT plan usage.".to_string()
-                    }
-                })
-                meta=view! {
-                    <span class="ds-head-meta">
-                        "Question "
-                        <strong>
-                            {move || {
-                                let data = session().get();
-                                let total = steps_for(&data.profile).len();
-                                (data.step_index + 1).min(total).to_string()
+        <main class="ds-container wr-chat wr-stack">
+            {move || {
+                let session = data.get();
+                if !session.signed_in {return view!{<p>"Loading your review…"</p>}.into_any();}
+                let p = session.profile;
+                let steps = steps_for(&p);
+                let change = editing.get();
+                let i = steps.iter().position(|s| match change {
+                    Some(id) => id == s.id,
+                    None => !p.0.contains_key(&s.id),
+                }).unwrap_or(steps.len());
+                let previous = i.checked_sub(1).map(|n| &steps[n]);
+                let back = previous.map(|q|q.id);
+                let count = p.0.len();
+                let panel = if let Some(step) = steps.get(i) {
+                    let step = step.clone();
+                    let options = step.choices;
+                    let current = step.id;
+                    view!{
+                        <section aria-live="polite">
+                            <p class="wr-kicker">{format!("Question {:02}  /  {}",i+1,step.section)}</p>
+                            {if change.is_some() {
+                                Some(view!{<p class="wr-previous">{format!("Your answer · {}",step.label(p.answer(current)).unwrap_or_default())}</p>})
+                            } else {
+                                previous.map(|q|view!{<p class="wr-previous">{format!("{}  ·  {}",q.prompt,q.label(p.answer(q.id)).unwrap_or_default())}</p>})
                             }}
-                        </strong>
-                        {move || format!(" / {}", steps_for(&session().get().profile).len())}
-                    </span>
-                }.into_any()
-            />
-            <Card class="wr-chat">
-                <div class="wr-thread">
-                    <For
-                        each=move || session().get().messages
-                        key=|message| message.id.clone()
-                        children=move |message| {
-                            let class_name = if message.role == MessageRole::User {
-                                "wr-bubble user"
-                            } else {
-                                "wr-bubble assistant"
-                            };
-                            let role = if message.role == MessageRole::Assistant {
-                                "Whole Risk"
-                            } else {
-                                "You"
-                            };
-                            view! {
-                                <article class=class_name>
-                                    <p class="wr-role">{role}</p>
-                                    <p>{message.text}</p>
-                                </article>
-                            }
-                        }
-                    />
-                </div>
-                {move || {
-                    let data = session().get();
-                    let steps = steps_for(&data.profile);
-                    if data.step_index < steps.len() {
-                        let current = steps[data.step_index].clone();
-                        view! {
-                            <div class="wr-composer">
-                                <div class="wr-actions">
-                                    {current.choices.iter().map(|choice| {
-                                        let choice = choice.clone();
-                                        let class_name = if choice.sample {
-                                            "ds-btn ds-btn-primary ds-btn-sm"
-                                        } else {
-                                            "ds-btn ds-btn-outline ds-btn-sm"
-                                        };
-                                        let label = if choice.sample {
-                                            format!("{} · Sample", choice.label)
-                                        } else {
-                                            choice.label.to_string()
-                                        };
-                                        view! {
-                                            <button class=class_name type="button" on:click={
-                                                let choice = choice.clone();
-                                                move |_| answer(choice.clone())
-                                            }>
-                                                {label}
-                                            </button>
-                                        }
-                                    }).collect_view()}
+                            <h1 class="ds-page-title">{step.prompt}</h1>
+                            <div class="wr-actions wr-choices">
+                                {options.iter().map(|&(id,label)| view!{
+                                    <button class="ds-btn ds-btn-outline" type="button" disabled=move || saving.get()
+                                      on:click=move |_| update(current,id)>{label}</button>
+                                }).collect_view()}
+                            </div>
+                            <form class="wr-draft" on:submit=move |ev| {
+                                ev.prevent_default();
+                                match step.parse(&draft.get_untracked()) {
+                                    Some(value)=>update(current,value),
+                                    None=>error.set("Choose a reply or type a closer match."),
+                                }
+                            }>
+                                <input class="ds-input" placeholder="Or type a short reply" aria-label="Your reply"
+                                  prop:value=move || draft.get() disabled=move || saving.get()
+                                  on:input=move |ev| draft.set(event_target_value(&ev))/>
+                                <button class="ds-btn ds-btn-primary" disabled=move || saving.get()>"Send"</button>
+                            </form>
+                        </section>
+                    }.into_any()
+                } else {
+                    view!{
+                        <section>
+                            <p class="wr-kicker">"Review complete"</p>
+                            <h1 class="ds-page-title">"Your report is ready."</h1>
+                            <p>"Check your answers below or go straight to your findings."</p>
+                            <a class="ds-btn ds-btn-primary" href="/report">"Read your report"</a>
+                        </section>
+                    }.into_any()
+                };
+                view! {
+                    <Card>
+                        {panel}
+                        <p role="alert" class="ds-error">{move || error.get()}</p>
+                        {(i>0 || change.is_some()).then(|| view!{
+                            <button class="ds-btn ds-btn-ghost ds-btn-sm" disabled=move || saving.get()
+                              on:click=move |_| edit(if change.is_some(){None}else{back})>
+                              {if change.is_some() {"Cancel edit"} else {"Back one question"}}
+                            </button>
+                        })}
+                    </Card>
+                    {(count>0).then(|| view!{
+                        <details class="ds-card">
+                            <summary>{format!("Review answers ({count})")}</summary>
+                            <p class="ds-helper">"Changing an answer may change the follow-up questions. Other replies are saved."</p>
+                            {steps.iter().filter(|q|p.0.contains_key(&q.id)).map(|q| {let id=q.id; view!{
+                                <div class="ds-list-row">
+                                    <div>{q.prompt}<br/><strong>{q.label(p.answer(q.id))}</strong></div>
+                                    <button class="ds-btn ds-btn-outline ds-btn-sm" disabled=move || saving.get()
+                                      on:click=move |_| edit(Some(id))>"Edit"</button>
                                 </div>
-                                <form class="wr-draft" on:submit=move |ev| {
-                                    ev.prevent_default();
-                                    submit_draft();
-                                }>
-                                    <input
-                                        class="ds-input"
-                                        prop:value=move || draft.get()
-                                        on:input=move |ev| draft.set(event_target_value(&ev))
-                                        placeholder="Or type a short answer"
-                                        aria-label="Your answer"
-                                        aria-invalid=move || if chat_error.get().is_empty() { "false" } else { "true" }
-                                    />
-                                    <button class="ds-btn ds-btn-primary" type="submit">"Send"</button>
-                                </form>
-                                {move || {
-                                    let error = chat_error.get();
-                                    (!error.is_empty()).then(|| view! { <p class="ds-error">{error}</p> })
-                                }}
-                                <p class="ds-helper">
-                                    "Sample-path replies are marked. Other answers change the report."
-                                </p>
-                            </div>
-                        }.into_any()
-                    } else {
-                        view! {
-                            <div class="wr-composer">
-                                <a class="ds-btn ds-btn-primary" href="/report">"Read the first report"</a>
-                            </div>
-                        }.into_any()
-                    }
-                }}
-            </Card>
+                            }}).collect_view()}
+                        </details>
+                    })}
+                }.into_any()
+            }}
         </main>
     }
 }
 
-fn coverage_tone(status: CoverageStatus) -> &'static str {
+fn coverage_text(status: CoverageStatus) -> (&'static str, &'static str) {
     match status {
-        CoverageStatus::InPlace => "teal",
-        CoverageStatus::Gap => "red",
-        CoverageStatus::Confirm => "plum",
-        CoverageStatus::NotApplicable => "muted",
+        CoverageStatus::InPlace => ("teal", "In place"),
+        CoverageStatus::Missing => ("red", "Missing"),
+        CoverageStatus::NotHeld => ("muted", "Not held"),
+        CoverageStatus::Confirm => ("plum", "Confirm"),
+        CoverageStatus::NotApplicable => ("muted", "Not applicable"),
+        CoverageStatus::NotAssessed => ("muted", "Not assessed"),
     }
-}
-
-fn coverage_label(status: CoverageStatus) -> &'static str {
-    match status {
-        CoverageStatus::InPlace => "In place",
-        CoverageStatus::Gap => "Gap",
-        CoverageStatus::Confirm => "Confirm",
-        CoverageStatus::NotApplicable => "Not applicable",
-    }
-}
-
-fn concentration_tone(level: ConcentrationLevel) -> &'static str {
-    match level {
-        ConcentrationLevel::High => "red",
-        ConcentrationLevel::Moderate => "plum",
-        ConcentrationLevel::Low => "teal",
-        ConcentrationLevel::Unclear => "muted",
-    }
-}
-
-fn concentration_value(level: ConcentrationLevel) -> &'static str {
-    match level {
-        ConcentrationLevel::High => "high",
-        ConcentrationLevel::Moderate => "moderate",
-        ConcentrationLevel::Low => "low",
-        ConcentrationLevel::Unclear => "unclear",
-    }
-}
-
-fn finding_status(finding_id: &str, tone: FindingTone) -> (&'static str, &'static str) {
-    if finding_id == "concentration" {
-        return ("red", "High");
-    }
-    match tone {
-        FindingTone::Gap => ("red", "Gap"),
-        FindingTone::Ok => ("teal", "Clear"),
-        FindingTone::Watch => ("plum", "Review"),
-    }
-}
-
-fn current_assessment() -> crate::types::Assessment {
-    assess(&session().get().profile)
 }
 
 #[component]
-fn ReportPage() -> impl IntoView {
-    redirect_if_signed_out();
-
+fn Inventory(items: Vec<CoverageItem>) -> impl IntoView {
     view! {
-        <main class="ds-container wr-stack">
+        <section class="wr-policies">
+            <h2>"Insurance inventory"</h2>
+            <p class="ds-muted">"In place means you reported coverage. We haven’t checked whether it would be enough. Essential policies are the first group we review. Additional policies never count as missing essentials."</p>
+            <div class="ds-grid ds-grid-2 wr-inventory">
+                {[Tier::Essential,Tier::Additional].into_iter().map(|tier| {
+                    let title = if tier==Tier::Essential {"Essential protection"} else {"Additional protection"};
+                    let rows = items.iter().filter(|item| item.tier==tier).map(|item|{
+                        let (tone,label) = coverage_text(item.status);
+                        view!{
+                            <div class="ds-list-row">
+                                <div><strong class="ds-list-title">{item.label}</strong><div class="ds-list-meta">{item.detail}</div></div>
+                                <Status tone=tone>{label}</Status>
+                            </div>
+                        }
+                    }).collect_view();
+                    view!{<Card title=title.to_string()>{rows}</Card>}
+                }).collect_view()}
+            </div>
+        </section>
+    }
+}
+
+#[component]
+fn Review(sample: bool, dashboard: bool) -> impl IntoView {
+    let data = state().data;
+    if !sample {
+        require_session(true);
+    }
+    let report = if sample { "/example" } else { "/report" };
+    let summary = if sample {
+        "/example/dashboard"
+    } else {
+        "/dashboard"
+    };
+    view! {
+        <main class="ds-container wr-report wr-stack">
             {move || {
-                let assessment = current_assessment();
-                let findings = assessment.findings.clone();
-                let actions = assessment.actions.clone();
-                view! {
-                    <PageHead
-                        title=assessment.headline.clone()
-                        subtitle="First risk report"
-                    />
-                    <Card>
-                        <p>{assessment.picture.clone()}</p>
-                    </Card>
-                    <Card title="Findings".to_string()>
-                        {findings.into_iter().map(|finding| {
-                            let (tone, label) = finding_status(&finding.id, finding.tone);
-                            view! {
-                                <div class="wr-finding">
-                                    <Status tone=tone>{label}</Status>
-                                    <h3 class="ds-card-title">{finding.title}</h3>
-                                    <p class="ds-card-desc">{finding.body}</p>
-                                </div>
-                            }
-                        }).collect_view()}
-                    </Card>
-                    <Card title="Suggested actions".to_string()>
-                        <ol>
-                            {actions.into_iter().map(|action| {
-                                view! {
-                                    <li>
-                                        <strong>{format!("{}.", action.title)}</strong>
-                                        " "
-                                        {action.body}
-                                    </li>
+                let profile = if sample { example() } else {
+                    let session = data.get();
+                    if !session.signed_in || !session.profile.complete() {
+                        return view!{<p>"Loading your review…"</p>}.into_any();
+                    }
+                    session.profile
+                };
+                let assessment = assess(&profile);
+                let missing = assessment.missing();
+                let Assessment {picture, coverage, findings, actions, unanswered, connections} = assessment;
+                let intro = if dashboard {"Risk dashboard"} else {"Financial risk review"};
+                let scope = if sample {"Sample report  /  Fictional household"} else {"Personal report  /  Self-reported answers"};
+                let switch_view = move || {
+                    if dashboard {view!{<a class="ds-btn ds-btn-outline" href=report>"Read the report"</a>}}
+                    else {view!{<a class="ds-btn ds-btn-outline" href=summary>"Open dashboard"</a>}}
+                };
+                let areas = move || {
+                    let findings = findings.clone();
+                    view!{
+                    <section class="wr-findings">
+                        <h2>"Findings by area"</h2>
+                        <div class=if dashboard {"ds-grid ds-grid-2"} else {"wr-areas"}>
+                            {findings.into_iter().enumerate().map(|(i,f)| {
+                                view!{
+                                    <article class=if dashboard {"ds-card"} else {"wr-area"}>
+                                        <h3><span class="ds-mono">{format!("{:02}",i+1)}</span>{f.area}</h3>
+                                        <div>
+                                            <strong>{f.title}</strong>
+                                            {(!dashboard).then(||view!{<p>{f.body}</p>})}
+                                        </div>
+                                    </article>
                                 }
                             }).collect_view()}
-                        </ol>
-                    </Card>
-                }
-            }}
-            <Card
-                title="Not assessed in version 1".to_string()
-                description="Later versions go deeper on financial risk. This report does not grade policy quality or name securities.".to_string()
-            >
-                <p>
-                    "Cash, debt, housing equity, taxes, retirement income, estate, longevity, inflation, crypto, prediction markets, and location risk are later work."
-                </p>
-            </Card>
-            <p class="wr-disclaimer">{DISCLAIMER}</p>
-            <div class="wr-actions">
-                <a class="ds-btn ds-btn-primary" href="/dashboard">"Open the dashboard"</a>
-                <a class="ds-btn ds-btn-outline" href="/consent">"Start the chat again"</a>
-            </div>
-        </main>
-    }
-}
-
-#[component]
-fn DashboardPage() -> impl IntoView {
-    redirect_if_signed_out();
-
-    view! {
-        <main class="ds-container wr-stack">
-            <PageHead
-                title="Visual summary of the same report".to_string()
-                subtitle="The dashboard restates the report. It does not add a second analysis."
-                meta=view! {
-                    <a class="ds-btn ds-btn-outline" href="/report">"Back to the report"</a>
-                }.into_any()
-            />
-            {move || {
-                let assessment = current_assessment();
-                let gap_count = assessment
-                    .coverage
-                    .iter()
-                    .filter(|item| item.status == CoverageStatus::Gap)
-                    .count();
-                let coverage = assessment.coverage.clone();
-                let actions = assessment.actions.clone();
-                let findings = assessment.findings.clone();
-                view! {
-                    <div class="ds-grid ds-grid-4">
-                        <KpiCard
-                            label="Coverage gaps".to_string()
-                            value=gap_count.to_string()
-                            delta={if gap_count > 0 { "Open".to_string() } else { "None".to_string() }}
-                            delta_tone={if gap_count > 0 { "red" } else { "teal" }}
-                            sub="Essential categories in version 1".to_string()
-                        />
-                        <KpiCard
-                            label="Concentration".to_string()
-                            value=concentration_value(assessment.concentration_level).to_string()
-                            sub="Career and portfolio overlap".to_string()
-                        />
-                        <KpiCard
-                            label="Findings".to_string()
-                            value=assessment.findings.len().to_string()
-                            sub="Same findings as the report".to_string()
-                        />
-                        <KpiCard
-                            label="Suggested actions".to_string()
-                            value=assessment.actions.len().to_string()
-                            sub="Educational next steps".to_string()
-                        />
-                    </div>
-                    <div class="ds-grid ds-grid-main">
-                        <Card title="Coverage".to_string() description="Status from the coarse answers".to_string()>
-                            <div class="ds-table-wrap">
-                                <table class="ds-table">
-                                    <thead>
-                                        <tr>
-                                            <th>"Category"</th>
-                                            <th>"Detail"</th>
-                                            <th>"Status"</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {coverage.into_iter().map(|item: CoverageItem| {
-                                            view! {
-                                                <tr>
-                                                    <td>{item.label}</td>
-                                                    <td>{item.detail}</td>
-                                                    <td>
-                                                        <Status tone=coverage_tone(item.status)>
-                                                            {coverage_label(item.status)}
-                                                        </Status>
-                                                    </td>
-                                                </tr>
-                                            }
-                                        }).collect_view()}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </Card>
-                        <div class="wr-stack">
-                            <Card title="Concentration".to_string()>
-                                <Status tone=concentration_tone(assessment.concentration_level)>
-                                    {concentration_value(assessment.concentration_level)}
-                                </Status>
-                                <h3 class="ds-card-title">{assessment.concentration_label.clone()}</h3>
-                                <p class="ds-card-desc">{assessment.concentration_detail.clone()}</p>
-                            </Card>
-                            <Card title="Next actions".to_string()>
-                                <ol>
-                                    {actions.into_iter().map(|action| {
-                                        view! { <li>{action.title}</li> }
-                                    }).collect_view()}
-                                </ol>
-                            </Card>
                         </div>
-                    </div>
-                    <Card title="Findings".to_string()>
-                        <ul>
-                            {findings.into_iter().map(|finding| {
-                                view! { <li>{finding.title}</li> }
-                            }).collect_view()}
-                        </ul>
-                    </Card>
-                }
+                    </section>
+                    }
+                };
+                view!{
+                    <header class="wr-review-head">
+                        <div><p class="wr-kicker">{scope}</p><h1>{intro}</h1></div>
+                        <nav class="wr-actions">{switch_view()}
+                            {if sample {view!{<StartLink/>}.into_any()} else {
+                                view!{<a class="ds-btn ds-btn-ghost" href="/chat">"Review answers"</a>}.into_any()
+                            }}
+                        </nav>
+                    </header>
+                    {if dashboard {
+                        view!{
+                            <div class="ds-grid ds-grid-3 wr-kpis">
+                                <KpiCard label="Missing essentials".to_string() value=missing.to_string() sub="Reported insurance gaps".to_string()/>
+                                <KpiCard label="Open questions".to_string() value=unanswered.len().to_string() sub="Answers marked uncertain".to_string()/>
+                                <KpiCard label="Connections".to_string() value=connections.len().to_string() sub="Risks that may coincide".to_string()/>
+                            </div>
+                        }.into_any()
+                    } else {view!{<p class="wr-lede">{picture}</p>}.into_any()}}
+                    {dashboard.then(&areas)}
+                    {(!connections.is_empty()).then(||view!{
+                        <section class="wr-connections">
+                            <h2>"Where risks overlap"</h2>
+                            {connections.into_iter().map(|note|view!{<p>{note}</p>}).collect_view()}
+                        </section>
+                    })}
+                    <section class="wr-checks">
+                        <h2>"What to check next"</h2>
+                        <ol>{actions.into_iter().map(|action|view!{<li>{action}</li>}).collect_view()}</ol>
+                    </section>
+                    {(!dashboard).then(areas)}
+                    <Inventory items=coverage/>
+                    {(!unanswered.is_empty()).then(||view!{
+                        <section>
+                            <h2>"Open questions"</h2>
+                            <ul>{unanswered.into_iter().map(|q|view!{<li>{q}</li>}).collect_view()}</ul>
+                        </section>
+                    })}
+                    <section class="wr-limits">
+                        <h2>"Scope of this review"</h2>
+                        <p>"This review uses one person’s answers and a standard order of checks. It does not verify policy terms, measure losses, project retirement income or evaluate taxes and legal documents."</p>
+                        <p class="wr-disclaimer">{DISCLAIMER}</p>
+                    </section>
+                    <nav class="wr-actions">{switch_view()}<a class="ds-btn ds-btn-ghost" href="/">"Home"</a></nav>
+                }.into_any()
             }}
-            <p class="wr-disclaimer">{DISCLAIMER}</p>
         </main>
     }
 }
-
-#[allow(dead_code)]
-fn _screen_marker(_: Screen, _: Profile) {}

@@ -7,3 +7,5 @@ Keep each project's run instructions in that project's own `README.md`. Use this
 | Writeup | Project |
 | --- | --- |
 | [`whole-risk-prd.md`](whole-risk-prd.md) | [`whole-risk/`](../../whole-risk/) |
+| [`whole-risk-v2-prd.md`](whole-risk-v2-prd.md) | [`whole-risk/`](../../whole-risk/) |
+| [`whole-risk-brand.md`](whole-risk-brand.md) | [`whole-risk/`](../../whole-risk/) |

@@ -1,201 +1,135 @@
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Screen {
-    Landing,
-    Signin,
-    Consent,
-    Chat,
-    Report,
-    Dashboard,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Ternary {
-    Yes,
-    No,
-    Unsure,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum AutoAnswer {
-    Yes,
-    No,
-    NoCar,
-    Unsure,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Housing {
-    Rent,
-    Own,
-    Neither,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Employment {
-    Employee,
-    Contractor,
-    Founder,
-    Between,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum PortfolioShape {
-    Index,
-    Mixed,
-    Concentrated,
-    Employer,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum IndustryTilt {
-    Same,
-    Different,
-    Unsure,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum Industry {
-    Technology,
-    Finance,
-    Healthcare,
-    Energy,
-    Other,
-}
-
-#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct Profile {
-    pub health: Option<Ternary>,
-    pub disability: Option<Ternary>,
-    pub drives: Option<bool>,
-    pub auto: Option<AutoAnswer>,
-    pub housing: Option<Housing>,
-    pub home_covered: Option<Ternary>,
-    pub umbrella: Option<Ternary>,
-    pub life: Option<Ternary>,
-    pub industry: Option<Industry>,
-    pub employment: Option<Employment>,
-    pub equity: Option<Ternary>,
-    pub portfolio: Option<PortfolioShape>,
-    pub industry_tilt: Option<IndustryTilt>,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChatChoice {
-    pub id: &'static str,
-    pub label: &'static str,
-    pub sample: bool,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 pub enum StepId {
-    Intro,
+    Family,
+    Dependents,
+    Earnings,
+    Sources,
+    Employment,
+    Stable,
+    Industry,
+    Equity,
     Health,
+    FamilyHealth,
     Disability,
+    Life,
     Drives,
     Auto,
     Housing,
     HomeCovered,
     Umbrella,
-    Life,
-    Industry,
-    Employment,
-    Equity,
+    ShortTerm,
+    LongCare,
+    Flood,
+    Quake,
     Portfolio,
     IndustryTilt,
+    Locked,
+    Cash,
+    Debt,
+    Variable,
+    HousingPressure,
+    HomeEquity,
+    Hazard,
+    Retirement,
+    Continuity,
+    Beneficiaries,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Answer {
+    Yes,
+    No,
+    Unsure,
+    Rent,
+    Own,
+    Neither,
+    Employee,
+    Contractor,
+    Founder,
+    Between,
+    Retired,
+    Technology,
+    Finance,
+    Healthcare,
+    Energy,
+    Other,
+    Index,
+    Mixed,
+    Concentrated,
+    Employer,
+    NoneHeld,
+    UnderOne,
+    OneToThree,
+    ThreeToSix,
+    SixPlus,
+    Manageable,
+    Strained,
+    NoDebt,
+}
+
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Profile(pub BTreeMap<StepId, Answer>);
+
+#[derive(Clone, Debug)]
+pub struct ChatStep {
+    pub id: StepId,
+    pub section: &'static str,
+    pub prompt: &'static str,
+    pub choices: &'static [(Answer, &'static str)],
+    pub sample: Answer,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Tier {
+    Essential,
+    Additional,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CoverageStatus {
+    InPlace,
+    Missing,
+    NotHeld,
+    Confirm,
+    NotApplicable,
+    NotAssessed,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub struct ChatStep {
-    pub id: StepId,
-    pub prompt: String,
-    pub helper: Option<String>,
-    pub choices: Vec<ChatChoice>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum CoverageStatus {
-    InPlace,
-    Gap,
-    Confirm,
-    NotApplicable,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CoverageItem {
-    pub id: String,
-    pub label: String,
+    pub label: &'static str,
+    pub detail: &'static str,
+    pub tier: Tier,
     pub status: CoverageStatus,
-    pub detail: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum FindingTone {
-    Gap,
-    Watch,
-    Ok,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Finding {
-    pub id: String,
-    pub title: String,
-    pub body: String,
-    pub tone: FindingTone,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ActionItem {
-    pub id: String,
+    pub area: &'static str,
     pub title: String,
     pub body: String,
 }
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum ConcentrationLevel {
-    High,
-    Moderate,
-    Low,
-    Unclear,
-}
-
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Assessment {
-    pub headline: String,
     pub picture: String,
     pub coverage: Vec<CoverageItem>,
-    pub concentration_label: String,
-    pub concentration_detail: String,
-    pub concentration_level: ConcentrationLevel,
     pub findings: Vec<Finding>,
-    pub actions: Vec<ActionItem>,
-    pub unanswered: Vec<String>,
+    pub actions: Vec<String>,
+    pub unanswered: Vec<&'static str>,
+    pub connections: Vec<&'static str>,
 }
 
-#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ChatMessage {
-    pub id: String,
-    pub role: MessageRole,
-    pub text: String,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "kebab-case")]
-pub enum MessageRole {
-    Assistant,
-    User,
+impl Assessment {
+    pub fn missing(&self) -> usize {
+        self.coverage
+            .iter()
+            .filter(|c| c.status == CoverageStatus::Missing)
+            .count()
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
@@ -206,8 +140,7 @@ pub struct SessionData {
     pub email: Option<String>,
     pub subject: Option<String>,
     pub mocked_auth: bool,
+    // V1 stored question text and different answer types. Never reinterpret those replies.
+    #[serde(default, rename = "review_v2")]
     pub profile: Profile,
-    pub messages: Vec<ChatMessage>,
-    pub step_index: usize,
-    pub chat_started: bool,
 }

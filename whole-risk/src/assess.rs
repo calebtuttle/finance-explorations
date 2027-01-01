@@ -1,366 +1,442 @@
-use crate::profile::{employment_label, industry_label, portfolio_label};
+use crate::onboarding::steps_for;
 use crate::types::{
-    ActionItem, Assessment, AutoAnswer, ConcentrationLevel, CoverageItem, CoverageStatus, Finding,
-    FindingTone, Housing, IndustryTilt, PortfolioShape, Profile, Ternary,
+    Answer, Assessment, CoverageItem, CoverageStatus, Finding, Profile, StepId, Tier,
 };
+use Answer::*;
+use CoverageStatus::*;
+use StepId::*;
+use Tier::*;
 
-fn coverage_from_ternary(
-    id: &str,
-    label: &str,
-    value: Option<Ternary>,
-    missing_detail: &str,
-    present_detail: &str,
-) -> CoverageItem {
-    match value {
-        Some(Ternary::Yes) => CoverageItem {
-            id: id.into(),
-            label: label.into(),
-            status: CoverageStatus::InPlace,
-            detail: present_detail.into(),
+fn coverage(p: &Profile) -> Vec<CoverageItem> {
+    let mut items = Vec::new();
+    let mut policy = |step, label, detail, tier, applies| {
+        let status = match (applies, p.answer(step)) {
+            (No, _) => NotApplicable,
+            (Unsure, _) | (_, Unsure) => Confirm,
+            (_, Yes) => InPlace,
+            (_, No) if tier == Essential => Missing,
+            (_, No) => NotHeld,
+            _ => NotAssessed,
+        };
+        items.push(CoverageItem {
+            label,
+            detail,
+            tier,
+            status,
+        });
+    };
+    policy(Health, "Health", "Your medical expenses", Essential, Yes);
+    if p.yes(Family) {
+        policy(
+            FamilyHealth,
+            "Family health",
+            "Medical expenses for the rest of your family",
+            Essential,
+            Yes,
+        );
+    }
+    policy(
+        Disability,
+        "Long-term disability",
+        "Extended loss of earnings",
+        Essential,
+        p.answer(Earnings),
+    );
+    let life_tier = if p.answer(Dependents) == No {
+        Additional
+    } else {
+        Essential
+    };
+    policy(
+        Life,
+        "Life",
+        "Support or care that others would lose",
+        life_tier,
+        if p.answer(Dependents) == Unsure {
+            Unsure
+        } else {
+            Yes
         },
-        Some(Ternary::No) => CoverageItem {
-            id: id.into(),
-            label: label.into(),
-            status: CoverageStatus::Gap,
-            detail: missing_detail.into(),
-        },
-        _ => CoverageItem {
-            id: id.into(),
-            label: label.into(),
-            status: CoverageStatus::Confirm,
-            detail: "You were not sure. Version 1 treats this as a fact to confirm.".into(),
-        },
+    );
+    policy(
+        Auto,
+        "Auto",
+        "Driving liability and vehicle losses",
+        Essential,
+        p.answer(Drives),
+    );
+    let housed = match p.answer(Housing) {
+        Own | Rent => Yes,
+        Neither => No,
+        _ => Unsure,
+    };
+    let home = match p.answer(Housing) {
+        Own => "Homeowners",
+        Rent => "Renters",
+        _ => "Home or renters",
+    };
+    policy(
+        HomeCovered,
+        home,
+        "Property loss and personal liability",
+        Essential,
+        housed,
+    );
+    policy(
+        Umbrella,
+        "Umbrella liability",
+        "Liability above underlying limits",
+        Additional,
+        Yes,
+    );
+    policy(
+        ShortTerm,
+        "Short-term disability",
+        "Temporary loss of earnings",
+        Additional,
+        p.answer(Earnings),
+    );
+    policy(
+        LongCare,
+        "Long-term care",
+        "Extended help with daily living",
+        Additional,
+        Yes,
+    );
+    policy(
+        Flood,
+        "Flood",
+        "Flood damage to property",
+        Additional,
+        housed,
+    );
+    policy(
+        Quake,
+        "Earthquake",
+        "Earthquake damage to property",
+        Additional,
+        housed,
+    );
+    for (label, detail) in [
+        (
+            "Professional liability",
+            "Claims related to professional services",
+        ),
+        ("Critical illness", "Costs following a qualifying diagnosis"),
+        ("Pet", "Veterinary expenses"),
+        ("Travel", "Trip disruptions and emergencies"),
+        ("Identity theft", "Costs of recovering from identity theft"),
+    ] {
+        items.push(CoverageItem {
+            label,
+            detail,
+            tier: Additional,
+            status: NotAssessed,
+        });
+    }
+    items
+}
+
+fn connections(p: &Profile) -> Vec<&'static str> {
+    let mut notes = Vec::new();
+    if p.yes(Sources) && p.answer(Cash) == UnderOne {
+        notes.push(if matches!(p.answer(Debt), Manageable|Strained) {
+            "If your one income source stopped, your cash would cover less than a month of essentials while debt payments continued."
+        } else {
+            "You rely on one income source. If it stopped, your cash would cover less than a month of essential spending."
+        });
+    }
+    if p.yes(Dependents) && p.answer(Life) == No {
+        notes.push("Someone relies on your financial support or care. You reported no life insurance. Other resources would need to cover the loss of that support.");
+    }
+    if p.yes(Earnings) && p.answer(Disability) == No && (p.yes(Dependents) || p.yes(Family)) {
+        notes.push("You rely on earnings and reported no long-term disability insurance. An extended illness could affect both your own expenses and the support available to others.");
+    }
+    if p.yes(IndustryTilt) || (p.answer(Portfolio) == Employer && p.0.contains_key(&Industry)) {
+        notes.push("A downturn could reduce both your earnings and the value of your investments just when you might need to draw on them.");
+    }
+    if p.yes(Locked) && matches!(p.answer(Cash), UnderOne | OneToThree) {
+        notes.push("Cash covers less than three months of expenses. Restrictions could delay access to investments after that cash runs out.");
+    }
+    if p.yes(HomeEquity) && p.yes(Hazard) {
+        notes.push("Most of your wealth is in your home. Local property damage could affect both your housing and your net worth.");
+    }
+    notes
+}
+
+fn finding(area: &'static str, title: impl Into<String>, body: impl Into<String>) -> Finding {
+    Finding {
+        area,
+        title: title.into(),
+        body: body.into(),
     }
 }
 
-pub fn assess(profile: &Profile) -> Assessment {
-    let mut coverage = vec![
-        coverage_from_ternary(
-            "health",
-            "Health",
-            profile.health,
-            "No health coverage was reported.",
-            "Health coverage is in place.",
-        ),
-        coverage_from_ternary(
-            "disability",
-            "Disability",
-            profile.disability,
-            "No income-replacement coverage was reported.",
-            "Disability coverage is in place.",
-        ),
-    ];
-
-    if profile.drives == Some(false) {
-        coverage.push(CoverageItem {
-            id: "auto".into(),
-            label: "Auto".into(),
-            status: CoverageStatus::NotApplicable,
-            detail: "You said you do not drive.".into(),
-        });
-    } else {
-        let auto_ternary = match profile.auto {
-            Some(AutoAnswer::Yes) | Some(AutoAnswer::NoCar) => Some(Ternary::Yes),
-            Some(AutoAnswer::No) => Some(Ternary::No),
-            Some(AutoAnswer::Unsure) | None => None,
-        };
-        coverage.push(coverage_from_ternary(
-            "auto",
-            "Auto",
-            auto_ternary,
-            "You drive, and no auto coverage was reported.",
-            "Auto coverage is in place.",
-        ));
-    }
-
-    if profile.housing == Some(Housing::Neither) {
-        coverage.push(CoverageItem {
-            id: "home".into(),
-            label: "Home / renters".into(),
-            status: CoverageStatus::NotApplicable,
-            detail: "You said you neither rent nor own.".into(),
-        });
-    } else {
-        let owns = profile.housing == Some(Housing::Own);
-        coverage.push(coverage_from_ternary(
-            "home",
-            if owns { "Homeowners" } else { "Renters" },
-            profile.home_covered,
-            if owns {
-                "You own a home, and no homeowners coverage was reported."
-            } else {
-                "You rent, and no renters coverage was reported."
-            },
-            if owns {
-                "Homeowners coverage is in place."
-            } else {
-                "Renters coverage is in place."
-            },
-        ));
-    }
-
-    coverage.push(coverage_from_ternary(
-        "umbrella",
-        "Umbrella",
-        profile.umbrella,
-        "No umbrella liability policy was reported.",
-        "Umbrella coverage is in place.",
-    ));
-
+pub fn assess(p: &Profile) -> Assessment {
+    let coverage = coverage(p);
+    let missing: Vec<_> = coverage
+        .iter()
+        .filter(|c| c.status == Missing)
+        .map(|c| c.label)
+        .collect();
+    let unanswered: Vec<_> = steps_for(p)
+        .iter()
+        .filter(|s| p.answer(s.id) == Unsure)
+        .map(|s| s.prompt)
+        .collect();
     let mut findings = Vec::new();
     let mut actions = Vec::new();
-    let mut unanswered = Vec::new();
-
-    for item in &coverage {
-        if item.status == CoverageStatus::Gap && item.id != "umbrella" {
-            findings.push(Finding {
-                id: format!("gap-{}", item.id),
-                title: format!("{} coverage looks missing", item.label),
-                body: item.detail.clone(),
-                tone: FindingTone::Gap,
-            });
+    let mut check = |when: bool, text: &str| {
+        if when {
+            actions.push(text.to_owned());
         }
-        if item.status == CoverageStatus::Confirm {
-            findings.push(Finding {
-                id: format!("confirm-{}", item.id),
-                title: format!("{} coverage needs a check", item.label),
-                body: item.detail.clone(),
-                tone: FindingTone::Watch,
-            });
-            unanswered.push(item.label.clone());
-        }
-    }
+    };
 
-    if profile.umbrella == Some(Ternary::No) {
-        findings.push(Finding {
-            id: "umbrella-gap".into(),
-            title: "Umbrella liability is not in place".into(),
-            body: "Version 1 treats umbrella coverage as a review item, especially if you have income, a car, or a home to protect. This is not a finding that you must buy a policy.".into(),
-            tone: FindingTone::Watch,
-        });
-    }
-
-    let industry = profile
-        .industry
-        .map(industry_label)
-        .unwrap_or("your industry");
-    let same_industry = profile.industry_tilt == Some(IndustryTilt::Same);
-    let employer_heavy =
-        profile.portfolio == Some(PortfolioShape::Employer) || profile.equity == Some(Ternary::Yes);
-    let concentrated_stocks = profile.portfolio == Some(PortfolioShape::Concentrated);
-
-    let mut concentration_level = ConcentrationLevel::Low;
-    let mut concentration_label = "Career and portfolio look less overlapping".to_string();
-    let mut concentration_detail =
-        "From these coarse answers, the portfolio does not appear heavily tied to the career industry."
-            .to_string();
-
-    if profile.industry_tilt == Some(IndustryTilt::Unsure) || profile.portfolio.is_none() {
-        concentration_level = ConcentrationLevel::Unclear;
-        concentration_label = "Concentration is not yet clear".into();
-        concentration_detail =
-            "Version 1 needs a clearer read on whether investments lean toward the career industry."
-                .into();
-    } else if same_industry && employer_heavy {
-        concentration_level = ConcentrationLevel::High;
-        concentration_label = "Career, equity, and portfolio overlap".into();
-        concentration_detail = format!(
-            "Your career is in {industry}, your pay includes equity, and the portfolio leans toward the same industry. A job shock and a portfolio shock can arrive together."
-        );
-    } else if same_industry
-        || (employer_heavy && profile.industry_tilt != Some(IndustryTilt::Different))
-    {
-        concentration_level = ConcentrationLevel::High;
-        concentration_label = "Career and portfolio look concentrated together".into();
-        concentration_detail = format!(
-            "Your career is in {industry}, and the investments you described lean toward that same exposure."
-        );
-    } else if concentrated_stocks || employer_heavy {
-        concentration_level = ConcentrationLevel::Moderate;
-        concentration_label =
-            "The portfolio is concentrated, even if the industry differs".into();
-        concentration_detail =
-            "A few stocks or employer equity can dominate results even when the career industry is different."
-                .into();
-    }
-
-    if matches!(
-        concentration_level,
-        ConcentrationLevel::High | ConcentrationLevel::Moderate
-    ) {
-        findings.push(Finding {
-            id: "concentration".into(),
-            title: concentration_label.clone(),
-            body: concentration_detail.clone(),
-            tone: if concentration_level == ConcentrationLevel::High {
-                FindingTone::Gap
-            } else {
-                FindingTone::Watch
-            },
-        });
-    } else if concentration_level == ConcentrationLevel::Low {
-        findings.push(Finding {
-            id: "concentration-ok".into(),
-            title: "No strong career-industry overlap showed up".into(),
-            body: concentration_detail.clone(),
-            tone: FindingTone::Ok,
-        });
-    }
-
-    if matches!(profile.life, Some(Ternary::No) | Some(Ternary::Unsure)) {
-        findings.push(Finding {
-            id: "life-context".into(),
-            title: "Life insurance is recorded as context".into(),
-            body: "Version 1 covers one individual. Life insurance becomes a stronger finding later, when dependents or shared obligations are in scope.".into(),
-            tone: FindingTone::Watch,
-        });
-    }
-
-    let essential_gaps: Vec<_> = coverage
-        .iter()
-        .filter(|item| item.status == CoverageStatus::Gap && item.id != "umbrella")
-        .collect();
-    if !essential_gaps.is_empty() {
-        let labels = essential_gaps
-            .iter()
-            .map(|item| item.label.to_lowercase())
-            .collect::<Vec<_>>()
-            .join(", ");
-        actions.push(ActionItem {
-            id: "confirm-coverage".into(),
-            title: "Confirm the missing coverage".into(),
-            body: format!(
-                "Check whether {labels} coverage exists through work, a spouse's plan, or an individual policy. Version 1 cannot see those documents."
-            ),
-        });
-    }
-
-    if profile.disability != Some(Ternary::Yes) {
-        actions.push(ActionItem {
-            id: "disability-check".into(),
-            title: "Find out what replaces your income".into(),
-            body: "Ask what share of pay continues if you cannot work, for how long, and whether the definition is own-occupation or any-occupation. Employer sick leave is not the same as disability coverage.".into(),
-        });
-    }
-
-    if profile.umbrella != Some(Ternary::Yes) {
-        actions.push(ActionItem {
-            id: "umbrella-price".into(),
-            title: "Decide whether umbrella coverage is worth pricing".into(),
-            body: "If you have income, a car, or a home, an umbrella policy is a common next conversation with an insurer. Version 1 is only flagging the absence.".into(),
-        });
-    }
-
-    if matches!(
-        concentration_level,
-        ConcentrationLevel::High | ConcentrationLevel::Moderate
-    ) {
-        actions.push(ActionItem {
-            id: "concentration-look".into(),
-            title: "Look at how much of net worth sits with the career".into(),
-            body: format!(
-                "Add employer equity, vested and unvested, to the rest of the {industry} exposure. Version 1 is not recommending a sale. It is asking you to see the overlap."
-            ),
-        });
-    }
-
-    if actions.is_empty() {
-        actions.push(ActionItem {
-            id: "keep-current".into(),
-            title: "Keep the current picture under review".into(),
-            body: "The coarse answers did not show an essential coverage gap or a strong career-industry overlap. Later versions will look at amounts, holdings, and the rest of the balance sheet.".into(),
-        });
-    }
-
-    let gap_count = findings
-        .iter()
-        .filter(|finding| finding.tone == FindingTone::Gap)
-        .count();
-    let headline = if gap_count > 0 {
-        "A few financial risks stand out from these coarse answers.".into()
+    let protection = if missing.is_empty() {
+        "No essential policy was reported missing".into()
     } else {
-        "The coarse picture is mostly intact, with a few items to confirm.".into()
+        format!("Missing protection · {}", missing.join(", "))
     };
+    findings.push(finding("Insurance and protection",protection,
+        if coverage.iter().any(|c| c.tier==Essential && c.status==Confirm) {
+            "Some essential coverage or its relevance still needs confirmation. The inventory below separates those questions from known gaps."
+        } else {
+            "The inventory below shows which policies you reported. Coverage limits, terms and exclusions still need a separate review."
+        }));
+    check(
+        missing
+            .iter()
+            .any(|name| !matches!(*name, "Long-term disability" | "Life")),
+        &format!(
+            "Review how you would pay for losses in these areas without insurance — {}.",
+            missing.join(", ").to_lowercase()
+        ),
+    );
+    check(p.yes(Dependents) && p.answer(Life)!=Yes,"List the expenses and care others would need to replace if you died, along with resources available to them.");
+    check(
+        p.yes(Earnings) && p.answer(Disability) != Yes,
+        "Check how much pay would continue during an extended illness and for how long.",
+    );
+    check(p.answer(Dependents)==Unsure,"Identify who relies on your financial support or unpaid work before assessing the role of life insurance.");
 
-    let employment = profile
-        .employment
-        .map(employment_label)
-        .unwrap_or("employed in an unspecified way");
-    let portfolio = profile
-        .portfolio
-        .map(portfolio_label)
-        .unwrap_or("an unspecified mix");
-
-    let health = match profile.health {
-        Some(Ternary::Yes) => "in place",
-        Some(Ternary::No) => "missing",
-        _ => "unclear",
+    check(
+        p.yes(Family) && p.answer(FamilyHealth) == Unsure,
+        "Confirm which family members have health coverage through work or another plan.",
+    );
+    let work = match p.answer(Employment) {
+        Employee => "an employee",
+        Contractor => "an independent contractor",
+        Founder => "a business owner",
+        Between => "between roles",
+        Retired => "retired or outside the workforce",
+        _ => "unsure of your work status",
     };
-    let disability = match profile.disability {
-        Some(Ternary::Yes) => "in place",
-        Some(Ternary::No) => "missing",
-        _ => "unclear",
+    let sector = match p.answer(Industry) {
+        Technology => " in technology",
+        Healthcare => " in healthcare",
+        Finance => " in finance",
+        Energy => " in energy",
+        _ => "",
     };
+    let income = match p.answer(Sources) {
+        Yes => "Reliance on one income source",
+        No => "No reliance on a single income source",
+        _ => "Income sources need a closer look",
+    };
+    let stability = match p.answer(Stable) {
+        Yes=>"You described income as steady month to month.",
+        No=>"Income varies from month to month, so fixed payments may be harder to meet in a lean month.",
+        _=>"Monthly income stability is unclear.",
+    };
+    let equity = match p.0.get(&Equity) {
+        Some(Yes) => {
+            " Equity is part of your pay. Its value and vesting schedule were not measured."
+        }
+        Some(Unsure) => " Equity compensation is uncertain.",
+        _ => "",
+    };
+    findings.push(finding(
+        "Employment and income",
+        income,
+        format!("You are {work}{sector}. {stability}{equity}"),
+    ));
 
-    let picture = format!(
-        "You described yourself as {employment} in {industry}. Health coverage is {health}. Disability coverage is {disability}. The portfolio is {portfolio}. {concentration_detail}"
+    let portfolio = match p.answer(Portfolio) {
+        Index => "Mostly broad funds",
+        Mixed => "Funds and individual stocks",
+        Concentrated => "A few stocks dominate",
+        Employer => "Employer stock dominates",
+        NoneHeld => "No investments reported",
+        _ => "Portfolio mix unclear",
+    };
+    let overlap = match p.0.get(&IndustryTilt) {
+        Some(Yes) => "Your portfolio leans toward the same industry as your work.",
+        Some(No) => "You reported no strong tilt toward your industry.",
+        Some(Unsure) => "Overlap with your industry is uncertain.",
+        _ if p.answer(Portfolio) == NoneHeld => {
+            "There are no holdings to review for concentration."
+        }
+        _ => "The review did not compare holdings with an active career.",
+    };
+    let access = match p.0.get(&Locked) {
+        Some(Yes) => " You reported restrictions on selling a large share of your investments.",
+        Some(No) => " You reported no major restrictions on selling.",
+        Some(Unsure) => " Access to these investments is uncertain.",
+        _ => "",
+    };
+    findings.push(finding(
+        "Investments",
+        portfolio,
+        format!("{overlap}{access}"),
+    ));
+
+    let cash = match p.answer(Cash) {
+        UnderOne => "Less than one month",
+        OneToThree => "One to under three months",
+        ThreeToSix => "Three to under six months",
+        SixPlus => "Six months or more",
+        _ => "Unknown cash reserve",
+    };
+    let scope = if p.yes(Family) {
+        "your family’s"
+    } else {
+        "your"
+    };
+    findings.push(finding("Liquidity",cash,format!("This estimate compares accessible cash with {scope} essential spending. The estimate does not count potential investment sales.")));
+    check(matches!(p.answer(Cash),UnderOne|OneToThree|Unsure) || p.answer(Stable)==No,
+        "Compare accessible cash with essential bills and debt payments if income stops. Include anyone you support.");
+    check(p.yes(IndustryTilt) || matches!(p.answer(Portfolio),Employer|Concentrated),
+        "Compare your largest holdings with your sources of pay. List unvested awards separately from shares you can sell.");
+    check(
+        p.yes(Locked),
+        "Check when restricted investments can be sold and which expenses may come due first.",
     );
 
+    let debt = match p.answer(Debt) {
+        NoDebt => "No required debt payments",
+        Strained => "Debt payments strain the budget",
+        Manageable => "Payments feel manageable today",
+        _ => "Payment burden unclear",
+    };
+    let rates = match p.0.get(&Variable) {
+        Some(Yes)=>"At least one interest rate can change. Higher payments could leave less for essentials.",
+        Some(No)=>"You reported no variable rates. Required payments still matter during a loss of income.",
+        Some(Unsure)=>"You were unsure which rates could change.",
+        _=>"No debt payments were included in this review.",
+    };
+    findings.push(finding("Debt and obligations", debt, rates));
+    check(
+        p.answer(Debt) == Strained || p.yes(Variable),
+        "List payment amounts, due dates and when interest rates can change.",
+    );
+
+    let housing = match (p.answer(Housing), p.answer(HousingPressure)) {
+        (Neither, _) => "Neither renting nor owning",
+        (_, Yes) => "Housing costs strain the budget",
+        (_, Unsure) => "Housing affordability unclear",
+        (Own, No) => "Homeowner with manageable housing costs",
+        _ => "Rent feels manageable",
+    };
+    let wealth = match p.0.get(&HomeEquity) {
+        Some(Yes) => "Most of your net worth is tied up in your home. ",
+        Some(No) => "You reported that your home represents at most half of your net worth. ",
+        Some(Unsure) => "The share of wealth in your home is uncertain. ",
+        _ => "",
+    };
+    let hazard = match p.0.get(&Hazard) {
+        Some(Yes)=>"You identified a local hazard. Compare it with the events covered by your policies.",
+        Some(No)=>"You reported no particular hazard concern. Local exposure was not independently verified.",
+        Some(Unsure)=>"Local hazards remain an open question.", _=>"Housing costs and local hazards were outside this review.",
+    };
+    findings.push(finding(
+        "Housing and property",
+        housing,
+        format!("{wealth}{hazard}"),
+    ));
+    check(
+        p.yes(Hazard),
+        "Compare local hazards with the specific events and belongings covered by your policies.",
+    );
+    check(p.yes(HousingPressure),"Separate required housing costs from other spending and compare them with reliable income.");
+
+    let retirement = match p.answer(Retirement) {
+        Yes => "Retirement spending reviewed",
+        No => "Long-term spending remains untested",
+        _ => "Retirement assumptions unclear",
+    };
+    findings.push(finding("Retirement and longevity",retirement,"Rising prices can change how far retirement income goes. This review does not project how long assets will last."));
+    let support = match p.answer(Dependents) {
+        Yes => "Others rely on your support or care",
+        No => "No one relies on your income or care",
+        _ => "Dependence on your support is unclear",
+    };
+    let bills = match p.answer(Continuity) {
+        Yes => "You said someone could manage essential bills.",
+        No => "You reported no backup for paying essential bills.",
+        _ => "It is unclear who could handle essential bills.",
+    };
+    let heirs = match p.answer(Beneficiaries) {
+        Yes => "You have reviewed beneficiaries.",
+        No => "You have yet to review beneficiaries.",
+        Neither => "You reported no applicable accounts or policies.",
+        _ => "Beneficiary details need confirmation.",
+    };
+    findings.push(finding(
+        "Family and estate",
+        support,
+        format!("{bills} {heirs}"),
+    ));
+    check(
+        p.answer(Continuity) != Yes,
+        "Identify who could handle essential payments if you were unable to manage them.",
+    );
+    check(
+        matches!(p.answer(Beneficiaries), No | Unsure),
+        "Check that the beneficiaries listed on accounts and policies match your intentions.",
+    );
+    check(p.answer(Retirement)!=Yes,"Compare expected income with spending later in retirement, allowing for changes in prices.");
+    check(
+        !unanswered.is_empty(),
+        "Review the open questions below and confirm the answers you can.",
+    );
+    if actions.is_empty() {
+        actions.push("Compare the limits and exclusions of reported policies with the losses you could absorb.".into());
+    }
+    actions.truncate(4);
+    let audience = if p.yes(Family) {
+        "you and your family"
+    } else {
+        "you"
+    };
+    let reserve = if p.answer(Cash) == Unsure {
+        "You were unsure how long your cash would last.".to_string()
+    } else {
+        format!(
+            "You reported {} of essential expenses in accessible cash.",
+            cash.to_lowercase()
+        )
+    };
+    let summary = match missing.len() {
+        0 if coverage
+            .iter()
+            .any(|c| c.tier == Essential && c.status == Confirm) =>
+        {
+            "Some essential coverage still needs confirmation.".to_string()
+        }
+        0 => "You reported all applicable essential policies in place.".to_string(),
+        1 => format!(
+            "You reported one missing essential policy — {}.",
+            missing[0].to_lowercase()
+        ),
+        n => format!("You reported {n} gaps in essential coverage."),
+    };
+    let picture = format!("This review covers {audience}. {reserve} {summary}");
     Assessment {
-        headline,
         picture,
         coverage,
-        concentration_label,
-        concentration_detail,
-        concentration_level,
         findings,
-        actions: actions.into_iter().take(4).collect(),
+        actions,
         unanswered,
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-    use crate::onboarding::apply_choice;
-    use crate::profile::empty_profile;
-    use crate::types::StepId;
-
-    fn sample_profile() -> Profile {
-        let mut profile = empty_profile();
-        for (step, choice) in [
-            (StepId::Health, "yes"),
-            (StepId::Disability, "no"),
-            (StepId::Drives, "yes"),
-            (StepId::Auto, "yes"),
-            (StepId::Housing, "rent"),
-            (StepId::HomeCovered, "yes"),
-            (StepId::Umbrella, "no"),
-            (StepId::Life, "no"),
-            (StepId::Industry, "technology"),
-            (StepId::Employment, "employee"),
-            (StepId::Equity, "yes"),
-            (StepId::Portfolio, "employer"),
-            (StepId::IndustryTilt, "same"),
-        ] {
-            profile = apply_choice(&profile, step, choice);
-        }
-        profile
-    }
-
-    #[test]
-    fn sample_persona_flags_disability_gap_and_high_concentration() {
-        let assessment = assess(&sample_profile());
-        assert!(assessment
-            .coverage
-            .iter()
-            .any(|item| item.id == "disability" && item.status == CoverageStatus::Gap));
-        assert_eq!(assessment.concentration_level, ConcentrationLevel::High);
-        assert!(assessment
-            .coverage
-            .iter()
-            .any(|item| item.label == "Renters" && item.detail == "Renters coverage is in place."));
-        assert!(assessment.findings.iter().any(|finding| finding.id == "concentration"));
-        assert!(assessment.actions.len() <= 4);
+        connections: connections(p),
     }
 }

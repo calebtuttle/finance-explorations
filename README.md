@@ -18,7 +18,7 @@ Reserved root names: `docs`, `README.md`, `AGENTS.md`, and `.gitignore`.
 
 | Project | Purpose | Status |
 | --- | --- | --- |
-| [`whole-risk/`](whole-risk/) | Consumer webapp for financial risk management across a person's life | Version 1 fullstack Rust app |
+| [`whole-risk/`](whole-risk/) | US personal and family financial risk review across eight areas | [Version 2](docs/projects/whole-risk-v2-prd.md) Rust prototype |
 
 ## Add a project
 
