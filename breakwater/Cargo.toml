@@ -1,9 +1,9 @@
 [package]
-name = "whole-risk"
+name = "breakwater"
 version = "0.1.0"
 edition = "2021"
 rust-version = "1.88"
-description = "Whole Risk: fullstack Rust app for personal financial risk awareness"
+description = "Breakwater: fullstack Rust app for personal financial risk awareness"
 
 [lib]
 crate-type = ["cdylib", "rlib"]
@@ -62,7 +62,7 @@ codegen-units = 1
 panic = "abort"
 
 [package.metadata.leptos]
-output-name = "whole-risk"
+output-name = "breakwater"
 site-root = "target/site"
 site-pkg-dir = "pkg"
 style-file = "style/main.css"

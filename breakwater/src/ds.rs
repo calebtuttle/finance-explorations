@@ -6,8 +6,8 @@ pub fn Topbar(actions: AnyView) -> impl IntoView {
         <header class="ds-topbar">
             <div class="ds-topbar-inner">
                 <a href="/" class="ds-brand">
-                    <span class="ds-brand-mark" aria-hidden="true"></span>
-                    "Whole Risk"
+                    <img src="/favicon.svg" alt="" width="22" height="22"/>
+                    "Breakwater"
                 </a>
                 <div class="ds-row">{actions}</div>
             </div>

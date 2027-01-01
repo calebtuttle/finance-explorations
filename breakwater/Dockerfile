@@ -10,10 +10,10 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 WORKDIR /app
-COPY --from=build /app/target/release/whole-risk /app/whole-risk
+COPY --from=build /app/target/release/breakwater /app/breakwater
 COPY --from=build /app/target/site /app/site
 ENV LEPTOS_SITE_ROOT=/app/site
 ENV LEPTOS_SITE_PKG_DIR=pkg
-ENV LEPTOS_OUTPUT_NAME=whole-risk
+ENV LEPTOS_OUTPUT_NAME=breakwater
 EXPOSE 3000
-CMD ["/app/whole-risk"]
+CMD ["/app/breakwater"]

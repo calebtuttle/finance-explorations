@@ -1,12 +1,12 @@
-# Whole Risk PRD
+# Breakwater PRD
 
-Project: [`whole-risk/`](../../whole-risk/)
+Project: [`breakwater/`](../../breakwater/)
 
-Status: version 1 implementation. This document describes version 1 in detail and later versions at a high level.
+Historical version 1 specification. See the [version 2 PRD and current roadmap](breakwater-v2-prd.md) for subsequent work.
 
 ## 1. Purpose
 
-Whole Risk is a US consumer webapp for financial risk management across a person's life. The user describes their situation. The platform returns an assessment of financial risk and, where useful, a few suggested actions.
+Breakwater is a US consumer webapp for financial risk management across a person's life. The user describes their situation. The platform returns an assessment of financial risk and, where useful, a few suggested actions.
 
 The long-term aim is a much more sophisticated, much more tailored assessment. Version 1 stays coarse on purpose. It should still feel specific enough that a thoughtful adult can see a real gap or concentration, not a generic lecture.
 
@@ -27,7 +27,7 @@ Version 1 covers one signed-in individual in the United States. Households, part
 - Educational, not advisory. Findings explain risk. Suggested actions name categories of next step. The product says clearly that this is not personalized financial, insurance, tax, or legal advice.
 - Calm and specific. Language is plain. Findings point at this user's facts.
 - Use the ChatGPT account the user already has. Sign-in and, when granted, model usage should come from Sign in with ChatGPT rather than a pasted API key.
-- Use the required design system. Whole Risk must use [design-system-1](https://github.com/calebtuttle/design-system-1) (`dayfox-ds`) for visual design, tokens, and components.
+- Use the required design system. Breakwater must use [design-system-1](https://github.com/calebtuttle/design-system-1) (`dayfox-ds`) for visual design, tokens, and components.
 
 ## 4. Version 1
 
@@ -53,9 +53,9 @@ Two permissions stay separate:
 
 The user can sign in without granting plan usage. If plan usage is declined, version 1 should still be able to complete onboarding with a fallback path to be chosen later. The prototype mocks both the sign-in and the plan-usage choice.
 
-Availability is a product dependency. As of this draft, ChatGPT plan usage in commercial apps is a limited partner trial. Open-source and some private or local clients have a broader path. Whole Risk should treat partner approval as unresolved until OpenAI grants it. The PRD assumes the intended production path is Sign in with ChatGPT plus optional plan usage, not a user-pasted API key.
+Availability is a product dependency. As of this draft, ChatGPT plan usage in commercial apps is a limited partner trial. Open-source and some private or local clients have a broader path. Breakwater should treat partner approval as unresolved until OpenAI grants it. The PRD assumes the intended production path is Sign in with ChatGPT plus optional plan usage, not a user-pasted API key.
 
-Users manage app usage and limits in ChatGPT settings. Whole Risk should explain that eligible chat turns count against that plan, and that the app does not see the rest of the user's ChatGPT activity.
+Users manage app usage and limits in ChatGPT settings. Breakwater should explain that eligible chat turns count against that plan, and that the app does not see the rest of the user's ChatGPT activity.
 
 ### 4.3 Onboarding chat
 
@@ -139,61 +139,11 @@ A returning user in version 1 can reopen the latest report and dashboard. Editin
 
 ## 5. Later versions
 
-All later versions remain financial-risk products. The difference is depth and breadth of assessment and recommendation. Recommendations stay educational unless a later decision changes the advice posture. Tailoring increases as the fact base gets richer.
-
-Later versions should let a user connect accounts, or an aggregator such as Monarch Money via MCP, so Whole Risk can see holdings, balances, and related facts without asking the user to retype them. Chat remains available, and will still probably be necessary, for accounts and policies the user cannot connect online.
-
-### 5.1 Version 2: deeper on the three pillars
-
-Stay with insurance, employment, and investments, and get more careful.
-
-- Insurance: coverage amounts, deductibles, waiting periods, own-occupation versus any-occupation disability, employer versus individual policies, and obvious exclusions.
-- Employment: compensation mix, bonus and equity vesting, contractor income volatility, benefits that disappear if the job ends, and industry cyclicality.
-- Investments: named holdings or funds, rough weights, employer-stock concentration, single-stock risk, and liquidity of RSUs or private shares.
-
-The report can say not only that a gap exists, but how large and how it interacts with the job.
-
-### 5.2 Version 3: the rest of the near-term balance sheet
-
-Add the financial facts that decide whether a shock is survivable:
-
-- Cash and emergency reserves
-- Debt, including rate, payment, and collateral
-- Housing costs and home equity
-- Taxes that change take-home pay or the cost of selling a concentrated position
-- Near-term obligations that insurance and investments do not cover
-
-The assessment starts to connect coverage, income, and liquidity. A missing disability policy matters more when reserves are thin and fixed costs are high.
-
-### 5.3 Version 4: full personal-finance risk picture
-
-Broaden to the long-horizon financial risks the user asked to include:
-
-- Retirement income and withdrawal risk
-- Estate and beneficiary alignment
-- Longevity
-- Inflation
-- Liability beyond the umbrella question
-- Crypto and other high-volatility or custody-sensitive assets
-- Prediction markets and similar speculative exposures
-- Location: state insurance markets, tax residency, disaster and climate-related property risk, and other place-based financial exposures
-- Other material financial exposures the user's facts surface
-
-Version 4 should feel tailored: the same category can produce different findings for two people with different balance sheets, careers, and places. The product still explains risk and suggests categories of action. It does not become a professional planning engagement.
-
-### 5.4 What later versions keep
-
-- Chat as a way to gather and clarify facts, especially for accounts the user cannot connect online, with structured review of what the system believes
-- Connected accounts, or an aggregator such as Monarch Money via MCP, as a later way to see risk from live financial data
-- Report first, dashboard as summary
-- Sign in with ChatGPT and optional plan usage, if partner access allows
-- US individual as the core unit, with household support as an explicit later expansion if the product needs it
-- A visible line between assessed facts, inferred findings, and open questions
-- The same required design system: [design-system-1](https://github.com/calebtuttle/design-system-1)
+The [version 2 PRD](breakwater-v2-prd.md) supersedes the original roadmap. The next release expands the breadth of the review and includes family wellbeing. Personalized measurement follows in version 3.
 
 ## 6. Experience notes
 
-Whole Risk must use [design-system-1](https://github.com/calebtuttle/design-system-1), published as `dayfox-ds`. That requirement applies to version 1 and every later version.
+Breakwater must use [design-system-1](https://github.com/calebtuttle/design-system-1), published as `dayfox-ds`. That requirement applies to version 1 and every later version.
 
 Use the system's tokens, typography, and components rather than a one-off visual language. Follow its constraints: Dayfox-inspired surfaces, Newsreader / Inter / JetBrains Mono, CVD-safe colors, no orange, no pill-shaped capsules, and upright subheaders. Prefer native design-system primitives such as top bar, page head, cards, buttons, inputs, tables, tags, status marks, and KPI cards.
 
@@ -201,7 +151,7 @@ Design for a sophisticated consumer:
 
 - Short sentences, concrete nouns, no fake precision
 - Findings that quote or paraphrase the user's own answers
-- No performance charts that imply Whole Risk is a brokerage
+- No performance charts that imply Breakwater is a brokerage
 - No mascot, streak, or gamified "risk score" in version 1
 - A visible note wherever sign-in is mocked because OpenAI credentials are not configured
 
@@ -216,7 +166,7 @@ Design for a sophisticated consumer:
 
 ## 8. Open questions
 
-- When will Whole Risk be eligible for commercial Sign in with ChatGPT plan usage?
+- When will Breakwater be eligible for commercial Sign in with ChatGPT plan usage?
 - If the user signs in but declines plan usage, what fallback runs the chat: a limited app-paid model, a non-chat form, or a pause until they grant usage?
 - Which disability and umbrella gaps should version 1 treat as findings versus "confirm this"?
 - Should the user be able to revise answers from the report without redoing the whole chat?
@@ -231,5 +181,5 @@ Design for a sophisticated consumer:
 - **Plan usage:** the optional Sign in with ChatGPT permission that lets eligible AI requests count against the user's ChatGPT plan.
 - **Report:** the written version 1 assessment.
 - **Dashboard:** the visual summary of that report.
-- **design-system-1:** the required Whole Risk visual system, [github.com/calebtuttle/design-system-1](https://github.com/calebtuttle/design-system-1), consumed as `dayfox-ds`.
-- **Account connection:** a later-version link to a user's financial accounts, or to an aggregator such as Monarch Money via MCP, so Whole Risk can assess risk from connected data.
+- **design-system-1:** the required Breakwater visual system, [github.com/calebtuttle/design-system-1](https://github.com/calebtuttle/design-system-1), consumed as `dayfox-ds`.
+- **Account connection:** a later-version link to a user's financial accounts, or to an aggregator such as Monarch Money via MCP, so Breakwater can assess risk from connected data.

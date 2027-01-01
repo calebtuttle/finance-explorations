@@ -7,14 +7,14 @@ use sha2::Sha256;
 
 type HmacSha256 = Hmac<Sha256>;
 
-pub const SESSION_COOKIE: &str = "wr_session";
-pub const OAUTH_COOKIE: &str = "wr_oauth";
+pub const SESSION_COOKIE: &str = "breakwater_session";
+pub const OAUTH_COOKIE: &str = "breakwater_oauth";
 
 pub fn session_secret() -> Vec<u8> {
     std::env::var("SESSION_SECRET")
         .ok()
         .filter(|value| !value.trim().is_empty())
-        .unwrap_or_else(|| "whole-risk-dev-session-secret".into())
+        .unwrap_or_else(|| "breakwater-dev-session-secret".into())
         .into_bytes()
 }
 

@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: whole-risk
+    name: breakwater
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
