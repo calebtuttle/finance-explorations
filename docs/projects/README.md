@@ -6,6 +6,6 @@ Keep each project's run instructions in that project's own `README.md`. Use this
 
 | Writeup | Project |
 | --- | --- |
-| [`whole-risk-prd.md`](whole-risk-prd.md) | [`whole-risk/`](../../whole-risk/) |
-| [`whole-risk-v2-prd.md`](whole-risk-v2-prd.md) | [`whole-risk/`](../../whole-risk/) |
-| [`whole-risk-brand.md`](whole-risk-brand.md) | [`whole-risk/`](../../whole-risk/) |
+| [`breakwater-prd.md`](breakwater-prd.md) | [`breakwater/`](../../breakwater/) |
+| [`breakwater-v2-prd.md`](breakwater-v2-prd.md) | [`breakwater/`](../../breakwater/) |
+| [`breakwater-brand.md`](breakwater-brand.md) | [`breakwater/`](../../breakwater/) |

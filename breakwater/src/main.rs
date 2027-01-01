@@ -6,8 +6,8 @@ async fn main() {
     use leptos::logging::log;
     use leptos::prelude::*;
     use leptos_axum::{generate_route_list, LeptosRoutes};
-    use whole_risk::app::*;
-    use whole_risk::auth::{auth_config, callback, health, load_session, logout, save_session, start_sign_in};
+    use breakwater::app::*;
+    use breakwater::auth::{auth_config, callback, health, load_session, logout, save_session, start_sign_in};
 
     let conf = get_configuration(None).unwrap();
     let mut leptos_options = conf.leptos_options;

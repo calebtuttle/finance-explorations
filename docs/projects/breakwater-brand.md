@@ -1,6 +1,6 @@
 # Breakwater · Brand direction
 
-A naming and design proposal for [Whole Risk](../../whole-risk/) and its [v2 risk review](whole-risk-v2-prd.md). The working name remains Whole Risk.
+[Breakwater](../../breakwater/) · [Version 2 product requirements](breakwater-v2-prd.md)
 
 ## The premise
 
@@ -31,16 +31,8 @@ Personal financial risk review
 
 For a consumer, the question gives them something concrete to look up. For an advisor, it opens a conversation about a client’s options. A future firm edition could add a dated review, client-approved corrections and a separate area for advisor notes. The client's answers and the firm's interpretation should remain distinguishable.
 
-## Naming shortlist
+## Public identity
 
-| Name | Strength | Watch point |
-| --- | --- | --- |
-| Breakwater | A familiar physical structure with a clear purpose | Several advisory firms already use it |
-| Outer Light | A fixed point that helps a person see where they are | The metaphor depends on the visual identity |
-| Shelter Sound | Quiet and place-like, with a second meaning of financial soundness | Some readers may think of audio |
-| Stone Pier | Solid, plain and easy to say | Less directly about reducing risk |
-| Harbor Survey | Describes the act of taking stock | Could be mistaken for a maritime service |
+Use **Breakwater** as one word. On first introduction, pair it with “Personal financial risk review” so a reader understands what the app does. Use the same name on the screen and printed report.
 
-Test each in an ordinary sentence. “I brought my ___ report to our annual review.” Then show a printed page without the illustration and ask who the reader thinks prepared it, what the product actually did and what remains their decision.
-
-[Breakwater Investment Management](https://www.breakwater.com/), [Breakwater Capital Group](https://www.breakwatercapitalgroup.com/) and [Breakwater Wealth Management](https://www.breakwaterwm.com/) already use the name in adjacent services. This is a preliminary naming observation. No candidate has undergone trademark, domain or affiliation clearance.
+[Breakwater Investment Management](https://www.breakwater.com/), [Breakwater Capital Group](https://www.breakwatercapitalgroup.com/) and [Breakwater Wealth Management](https://www.breakwaterwm.com/) already use the name in adjacent services. Trademark and domain clearance remain open ahead of a public launch.

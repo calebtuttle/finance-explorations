@@ -110,10 +110,10 @@ pub fn App() -> impl IntoView {
         });
     });
     view! {
-        <Stylesheet id="leptos" href="/pkg/whole-risk.css"/>
-        <Title text="Whole Risk"/>
+        <Stylesheet id="leptos" href="/pkg/breakwater.css"/>
+        <Title text="Breakwater"/>
         <Router>
-            <div class="wr-app">
+            <div class="bw-app">
                 <Topbar actions=view! {
                     {move || (app.mocked.get()==Some(true) || app.data.get().mocked_auth).then(|| view!{<Tag>"Mocked sign-in"</Tag>})}
                     {move || app.data.get().signed_in.then(|| view!{
@@ -155,25 +155,25 @@ fn StartLink() -> impl IntoView {
 #[component]
 fn LandingPage() -> impl IntoView {
     view! {
-        <main class="ds-container wr-landing">
-            <section class="wr-hero">
+        <main class="ds-container bw-landing">
+            <section class="bw-hero">
                 <div>
-                    <p class="wr-kicker">"Personal finance  /  Risk review"</p>
+                    <p class="bw-kicker">"Personal finance  /  Risk review"</p>
                     <h1>"Where are your finances most exposed?"</h1>
-                    <p class="wr-lede">"See how a change in income, an illness or a market downturn could affect you and the people who rely on you."</p>
-                    <div class="wr-actions">
+                    <p class="bw-lede">"See how a change in income, an illness or a market downturn could affect you and the people who rely on you."</p>
+                    <div class="bw-actions">
                         <StartLink/>
                         <a class="ds-btn ds-btn-outline" href="/example">"Read a sample report"</a>
                     </div>
                 </div>
                 <img src="/harbor.svg" alt="" width="480" height="330"/>
             </section>
-            <section class="wr-intro ds-grid ds-grid-3">
+            <section class="bw-intro ds-grid ds-grid-3">
                 <div><h2>"One conversation"</h2><p>"Answer short questions about your finances in the US. Estimates are welcome. No account links or documents needed."</p></div>
                 <div><h2>"Eight areas of risk"</h2><p>"Review insurance, work, investments, cash, debt, housing, retirement and your family’s financial arrangements together."</p></div>
                 <div><h2>"A report to keep"</h2><p>"Read the findings, check what’s uncertain and print a copy to discuss with your family or advisor."</p></div>
             </section>
-            <p class="wr-disclaimer">{DISCLAIMER}</p>
+            <p class="bw-disclaimer">{DISCLAIMER}</p>
         </main>
     }
 }
@@ -182,7 +182,7 @@ fn LandingPage() -> impl IntoView {
 fn SigninPage() -> impl IntoView {
     let mocked = state().mocked;
     view! {
-        <main class="ds-container wr-narrow wr-stack">
+        <main class="ds-container bw-narrow bw-stack">
             <PageHead title="Start your review".to_string() subtitle="One person answers, with the option to include family wellbeing."/>
             <Card>
                 <p>{move || match mocked.get() {
@@ -191,7 +191,7 @@ fn SigninPage() -> impl IntoView {
                     None=>"Checking sign-in availability…",
                 }}</p>
                 <p>"This prototype stores answers in a signed, unencrypted browser cookie for up to 14 days after your last update. Sign out to clear them from this browser."</p>
-                <div class="wr-actions">
+                <div class="bw-actions">
                     <a class="ds-btn ds-btn-primary" href="/consent">"Continue to sign-in"</a>
                     <a class="ds-btn ds-btn-ghost" href="/">"Back"</a>
                 </div>
@@ -203,12 +203,12 @@ fn SigninPage() -> impl IntoView {
 #[component]
 fn ConsentPage() -> impl IntoView {
     view! {
-        <main class="ds-container wr-narrow wr-stack">
+        <main class="ds-container bw-narrow bw-stack">
             <PageHead title="Sign in with ChatGPT".to_string() subtitle="Using your ChatGPT plan is optional."/>
             <Card>
                 <p>"This review uses fixed rules. Both options give you the full report, and this version makes no model calls."</p>
                 <p>"If you allow plan usage, eligible future requests could count toward your ChatGPT allowance."</p>
-                <div class="wr-actions">
+                <div class="bw-actions">
                     <form method="post" action="/auth/start">
                         <button class="ds-btn ds-btn-outline" name="plan_usage" value="false" type="submit">"Sign in without plan usage"</button>
                     </form>
@@ -268,7 +268,7 @@ fn ChatPage() -> impl IntoView {
         });
     };
     view! {
-        <main class="ds-container wr-chat wr-stack">
+        <main class="ds-container bw-chat bw-stack">
             {move || {
                 let session = data.get();
                 if !session.signed_in {return view!{<p>"Loading your review…"</p>}.into_any();}
@@ -288,20 +288,20 @@ fn ChatPage() -> impl IntoView {
                     let current = step.id;
                     view!{
                         <section aria-live="polite">
-                            <p class="wr-kicker">{format!("Question {:02}  /  {}",i+1,step.section)}</p>
+                            <p class="bw-kicker">{format!("Question {:02}  /  {}",i+1,step.section)}</p>
                             {if change.is_some() {
-                                Some(view!{<p class="wr-previous">{format!("Your answer · {}",step.label(p.answer(current)).unwrap_or_default())}</p>})
+                                Some(view!{<p class="bw-previous">{format!("Your answer · {}",step.label(p.answer(current)).unwrap_or_default())}</p>})
                             } else {
-                                previous.map(|q|view!{<p class="wr-previous">{format!("{}  ·  {}",q.prompt,q.label(p.answer(q.id)).unwrap_or_default())}</p>})
+                                previous.map(|q|view!{<p class="bw-previous">{format!("{}  ·  {}",q.prompt,q.label(p.answer(q.id)).unwrap_or_default())}</p>})
                             }}
                             <h1 class="ds-page-title">{step.prompt}</h1>
-                            <div class="wr-actions wr-choices">
+                            <div class="bw-actions bw-choices">
                                 {options.iter().map(|&(id,label)| view!{
                                     <button class="ds-btn ds-btn-outline" type="button" disabled=move || saving.get()
                                       on:click=move |_| update(current,id)>{label}</button>
                                 }).collect_view()}
                             </div>
-                            <form class="wr-draft" on:submit=move |ev| {
+                            <form class="bw-draft" on:submit=move |ev| {
                                 ev.prevent_default();
                                 match step.parse(&draft.get_untracked()) {
                                     Some(value)=>update(current,value),
@@ -318,7 +318,7 @@ fn ChatPage() -> impl IntoView {
                 } else {
                     view!{
                         <section>
-                            <p class="wr-kicker">"Review complete"</p>
+                            <p class="bw-kicker">"Review complete"</p>
                             <h1 class="ds-page-title">"Your report is ready."</h1>
                             <p>"Check your answers below or go straight to your findings."</p>
                             <a class="ds-btn ds-btn-primary" href="/report">"Read your report"</a>
@@ -369,10 +369,10 @@ fn coverage_text(status: CoverageStatus) -> (&'static str, &'static str) {
 #[component]
 fn Inventory(items: Vec<CoverageItem>) -> impl IntoView {
     view! {
-        <section class="wr-policies">
+        <section class="bw-policies">
             <h2>"Insurance inventory"</h2>
             <p class="ds-muted">"In place means you reported coverage. We haven’t checked whether it would be enough. Essential policies are the first group we review. Additional policies never count as missing essentials."</p>
-            <div class="ds-grid ds-grid-2 wr-inventory">
+            <div class="ds-grid ds-grid-2 bw-inventory">
                 {[Tier::Essential,Tier::Additional].into_iter().map(|tier| {
                     let title = if tier==Tier::Essential {"Essential protection"} else {"Additional protection"};
                     let rows = items.iter().filter(|item| item.tier==tier).map(|item|{
@@ -404,7 +404,7 @@ fn Review(sample: bool, dashboard: bool) -> impl IntoView {
         "/dashboard"
     };
     view! {
-        <main class="ds-container wr-report wr-stack">
+        <main class="ds-container bw-report bw-stack">
             {move || {
                 let profile = if sample { example() } else {
                     let session = data.get();
@@ -425,12 +425,12 @@ fn Review(sample: bool, dashboard: bool) -> impl IntoView {
                 let areas = move || {
                     let findings = findings.clone();
                     view!{
-                    <section class="wr-findings">
+                    <section class="bw-findings">
                         <h2>"Findings by area"</h2>
-                        <div class=if dashboard {"ds-grid ds-grid-2"} else {"wr-areas"}>
+                        <div class=if dashboard {"ds-grid ds-grid-2"} else {"bw-areas"}>
                             {findings.into_iter().enumerate().map(|(i,f)| {
                                 view!{
-                                    <article class=if dashboard {"ds-card"} else {"wr-area"}>
+                                    <article class=if dashboard {"ds-card"} else {"bw-area"}>
                                         <h3><span class="ds-mono">{format!("{:02}",i+1)}</span>{f.area}</h3>
                                         <div>
                                             <strong>{f.title}</strong>
@@ -444,9 +444,9 @@ fn Review(sample: bool, dashboard: bool) -> impl IntoView {
                     }
                 };
                 view!{
-                    <header class="wr-review-head">
-                        <div><p class="wr-kicker">{scope}</p><h1>{intro}</h1></div>
-                        <nav class="wr-actions">{switch_view()}
+                    <header class="bw-review-head">
+                        <div><p class="bw-kicker">{scope}</p><h1>{intro}</h1></div>
+                        <nav class="bw-actions">{switch_view()}
                             {if sample {view!{<StartLink/>}.into_any()} else {
                                 view!{<a class="ds-btn ds-btn-ghost" href="/chat">"Review answers"</a>}.into_any()
                             }}
@@ -454,21 +454,21 @@ fn Review(sample: bool, dashboard: bool) -> impl IntoView {
                     </header>
                     {if dashboard {
                         view!{
-                            <div class="ds-grid ds-grid-3 wr-kpis">
+                            <div class="ds-grid ds-grid-3 bw-kpis">
                                 <KpiCard label="Missing essentials".to_string() value=missing.to_string() sub="Reported insurance gaps".to_string()/>
                                 <KpiCard label="Open questions".to_string() value=unanswered.len().to_string() sub="Answers marked uncertain".to_string()/>
                                 <KpiCard label="Connections".to_string() value=connections.len().to_string() sub="Risks that may coincide".to_string()/>
                             </div>
                         }.into_any()
-                    } else {view!{<p class="wr-lede">{picture}</p>}.into_any()}}
+                    } else {view!{<p class="bw-lede">{picture}</p>}.into_any()}}
                     {dashboard.then(&areas)}
                     {(!connections.is_empty()).then(||view!{
-                        <section class="wr-connections">
+                        <section class="bw-connections">
                             <h2>"Where risks overlap"</h2>
                             {connections.into_iter().map(|note|view!{<p>{note}</p>}).collect_view()}
                         </section>
                     })}
-                    <section class="wr-checks">
+                    <section class="bw-checks">
                         <h2>"What to check next"</h2>
                         <ol>{actions.into_iter().map(|action|view!{<li>{action}</li>}).collect_view()}</ol>
                     </section>
@@ -480,12 +480,12 @@ fn Review(sample: bool, dashboard: bool) -> impl IntoView {
                             <ul>{unanswered.into_iter().map(|q|view!{<li>{q}</li>}).collect_view()}</ul>
                         </section>
                     })}
-                    <section class="wr-limits">
+                    <section class="bw-limits">
                         <h2>"Scope of this review"</h2>
                         <p>"This review uses one person’s answers and a standard order of checks. It does not verify policy terms, measure losses, project retirement income or evaluate taxes and legal documents."</p>
-                        <p class="wr-disclaimer">{DISCLAIMER}</p>
+                        <p class="bw-disclaimer">{DISCLAIMER}</p>
                     </section>
-                    <nav class="wr-actions">{switch_view()}<a class="ds-btn ds-btn-ghost" href="/">"Home"</a></nav>
+                    <nav class="bw-actions">{switch_view()}<a class="ds-btn ds-btn-ghost" href="/">"Home"</a></nav>
                 }.into_any()
             }}
         </main>

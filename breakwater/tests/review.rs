@@ -1,6 +1,6 @@
-use whole_risk::assess::assess;
-use whole_risk::onboarding::{example, steps_for};
-use whole_risk::types::{
+use breakwater::assess::assess;
+use breakwater::onboarding::{example, steps_for};
+use breakwater::types::{
     Answer::{self, *},
     CoverageStatus::*,
     Profile,
@@ -194,8 +194,8 @@ fn short_text_matches_unambiguous_replies_only() {
 #[cfg(feature = "ssr")]
 #[test]
 fn complete_session_round_trips_in_one_cookie() {
-    use whole_risk::session::{decode_session, encode_session, session_cookie_header};
-    use whole_risk::types::SessionData;
+    use breakwater::session::{decode_session, encode_session, session_cookie_header};
+    use breakwater::types::SessionData;
     let data = SessionData {
         signed_in: true,
         profile: review(&[(Housing, Own), (Debt, Strained)]),

@@ -1,6 +1,6 @@
-# Whole Risk
+# Breakwater
 
-Whole Risk is a US consumer app for reviewing financial risks. One person answers questions about insurance, income, investments, cash, debt, housing, retirement and estate arrangements. They can include their family and separately identify reliance on financial support or unpaid care.
+Breakwater is a US consumer app for reviewing financial risks. One person answers questions about insurance, income, investments, cash, debt, housing, retirement and estate arrangements. They can include their family and separately identify reliance on financial support or unpaid care.
 
 This directory is a fullstack Rust app. The UI is [Leptos](https://leptos.dev/) with server-side rendering and WASM hydration. The server is Axum. There is no Vite or React app.
 
@@ -15,7 +15,7 @@ Sign in with ChatGPT stays mocked until the client ID and redirect URI are set. 
 ## Run locally
 
 ```bash
-cd whole-risk
+cd breakwater
 rustup target add wasm32-unknown-unknown
 cargo install cargo-leptos --locked
 cargo leptos watch
@@ -49,13 +49,13 @@ Until those OpenAI variables are set, the consent buttons create a mocked signed
 
 ## Free deploy
 
-The intended zero-cost host is [Render](https://render.com/docs/free). Render can deploy this Origin repository. Use the free web service plan, root directory `whole-risk`, and the included [`Dockerfile`](Dockerfile).
+The intended zero-cost host is [Render](https://render.com/docs/free). Render can deploy this Origin repository. Use the free web service plan, root directory `breakwater`, and the included [`Dockerfile`](Dockerfile).
 
 Free Render services sleep after 15 idle minutes and take about a minute to wake. That is acceptable for this stage. Do not attach free Render Postgres: it expires after 30 days. The prototype uses a signed session cookie.
 
 ## Related docs
 
-- [Version 2 PRD and roadmap](../docs/projects/whole-risk-v2-prd.md)
-- [Breakwater naming and brand notes](../docs/projects/whole-risk-brand.md)
-- [Historical version 1 PRD](../docs/projects/whole-risk-prd.md)
+- [Version 2 PRD and roadmap](../docs/projects/breakwater-v2-prd.md)
+- [Breakwater brand guide](../docs/projects/breakwater-brand.md)
+- [Historical version 1 PRD](../docs/projects/breakwater-prd.md)
 - [design-system-1](https://github.com/calebtuttle/design-system-1)

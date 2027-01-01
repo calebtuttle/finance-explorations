@@ -1,8 +1,8 @@
-# Whole Risk · Financial risk review
+# Breakwater · Financial risk review
 
-[Application](../../whole-risk/) · [Version 1](whole-risk-prd.md) · Version 2 product requirements
+[Application](../../breakwater/) · [Version 1](breakwater-prd.md) · Version 2 product requirements
 
-This replaces the roadmap in section 5 of the original PRD. Whole Risk remains the working name.
+This replaces the roadmap in section 5 of the original PRD. See the [brand guide](breakwater-brand.md) for voice and visual design.
 
 ## Purpose
 
